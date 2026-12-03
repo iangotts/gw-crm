@@ -40,3 +40,8 @@ Nothing below is fixed yet. Every code finding marked "checked" was confirmed ag
 
 ## C. Author errors (fix without a business decision)
 Business 4 to 7, 9 to 12 · Tech 3, 5, 6 · UI 2, 3, 6, 8 to 11, 13 · Plan 1, 4, 5, 7 to 9.
+
+## Resolution, 3 Dec 2026 (DL-021)
+- **B** defaults accepted by Ian, applied in Business Spec v0.4 (BR-25, BR-26, BR-38, BR-41, BR-49, BR-57, BR-58, BR-59; G-30 closed; G-31 opened) and the plan (steps 9 and 13).
+- **A** recorded as Tech Spec T-21 to T-27 and UI Spec UI-OPEN-08 to UI-OPEN-11, planned as A11 (export, the blocker), A12 (archived consent), A13 (proxy trust), A14 (gig contact and venue), A15 (local flag), A16 (Send reason), with T-23 in A2, T-26 in A3 and T-27 in A8. Not built: the specs are not yet approved.
+- **C** fixed in Business Spec v0.4, Tech Spec v1.3, UI Spec v1.3 and plan revision d. Business Spec Q2 (G-29 in BR-58) and Q4 (what rollback does, G-03) folded in. Not acted on: Business Spec Q3 (whether a Confirmed gig with a reply-by date counts as a reply owed; the built behaviour stands) and plan Q2 (step 5 before 4, 7, 8, 15; manual checks stand until browser tests exist).

@@ -183,3 +183,12 @@ DL-001 to DL-010 were written on 3 Dec 2026 from earlier records (Build Plan v2,
 - Alternatives considered: Not applicable.
 - Affects IDs: BR-03, BR-43, BR-46, G-16, G-18, G-21, G-22, G-23, G-24, G-25, T-19
 - Reverse if: Not applicable.
+
+## DL-021 — Outcome of the second spec-critique; proposed defaults accepted
+- Date: 3 Dec 2026 (Ian: "accept the proposed defaults and fix everything")
+- Status: Accepted. Changes how DL-015 applies to the budget
+- Context: The second review (`docs/reviews/critique-summary-2026-12-03b.md`) of Business Spec v0.3, Tech Spec v1.2, UI Spec v1.2 and plan revision c found one blocker (the export can hold unsubscribed people) and further code defects, and asked twelve questions with proposed defaults.
+- Decision: Defaults accepted: the agent role cannot set a lead's budget; a link needs a contact; the calendar event title is the band, event type and venue, never the gig title (G-30 closed); only the Operator creates agent logins; a suspended login's reset request is answered as for an unknown email and nothing is sent; a tracking open stores only its time and link, kept with the contact; erasure is done by the Operator (G-31); archived contacts are not restored on screen (BR-62); the Users page is computer only; the deposit rules stay as built; cutover waits for self-service reset; A9 comes before the Google keys go into production. Suspension is per band: a person suspended in every band cannot sign in. Spec wording errors fixed (Business Spec v0.4, Tech Spec v1.3, UI Spec v1.3, plan revision d). Code defects become plan steps A11 to A16 and additions to A2, A3, A8, built only after the specs are approved.
+- Alternatives considered: Fix the code now (rejected: specs are not approved, and specs change before code).
+- Affects IDs: CAP-16, CAP-19, CAP-23, BR-05, BR-15, BR-24, BR-25, BR-26, BR-33, BR-36, BR-38, BR-41, BR-49, BR-57, BR-58, BR-59, BR-60, BR-61, BR-62, G-30, G-31, G-32, T-21 to T-27, UI-OPEN-08 to UI-OPEN-11
+- Reverse if: Not applicable.
