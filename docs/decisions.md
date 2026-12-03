@@ -129,3 +129,57 @@ DL-001 to DL-010 were written on 3 Dec 2026 from earlier records (Build Plan v2,
 - Alternatives considered: Change the specs to match the code (rejected: constitution 7.2, code is lowest in precedence); fix the code now (rejected: specs are not approved and specs change before code).
 - Affects IDs: BR-03, BR-05, BR-10, BR-12, BR-20, BR-24, BR-30, BR-31, BR-32, BR-33, BR-34, BR-38, BR-40, BR-42, BR-43, BR-46, BR-55, BR-56, G-16 to G-25
 - Reverse if: Not applicable.
+
+## DL-015 — A dedicated agent role
+- Date: 3 Dec 2026 (Ian, answer to G-04)
+- Status: Accepted; supersedes the open question in DL-009 (agents still log in as service-account users)
+- Context: An agent logging in as a `member` could send email and change payments. An agent may also need more rights than a member to run updates.
+- Decision: Add an `agent` role. It can create and update contacts, gigs and activity. It can never send email, export, change payments or the fee quoted. Any extra rights are listed in BR-59 once G-26 is answered.
+- Alternatives considered: Use `member` and rely on the agent's own approval gates; give agents admin.
+- Affects IDs: D-11, CAP-21, BR-52, BR-53, BR-59, T-04, G-04, G-26
+- Reverse if: The role blocks work an agent must do and G-26 cannot cover it.
+
+## DL-016 — Self-service password reset and an admin Users page
+- Date: 3 Dec 2026 (Ian, answers to G-11 and G-17)
+- Status: Accepted
+- Context: Passwords could only be set by the operator in SQL or with `create-user`; there was no way to suspend or remove a person.
+- Decision: Any user can ask for a reset link by email (BR-57). Admins get a Users page to add, edit, suspend and restore people and send a reset (BR-58). Defaults to confirm: reset link lasts 1 hour, is single use and ends other sessions (G-27); an admin cannot suspend themselves or remove the last admin (G-29).
+- Alternatives considered: Operator-only resets; invite links only.
+- Affects IDs: CAP-02, CAP-03, BR-06, BR-57, BR-58, T-05, UI-OPEN-02, G-11, G-17, G-27, G-29
+- Reverse if: Not applicable.
+
+## DL-017 — Per-contact tracking links
+- Date: 3 Dec 2026 (Ian, answer to G-14)
+- Status: Accepted; supersedes DL-007
+- Context: Phase 4 built anonymous UTM links. Ian needs to know which contact opened a link, as the lead process asks.
+- Decision: Each link sent to a contact gets an unguessable token (`/l/<token>`). Opening it records the open on the contact and the gig and redirects with the UTM values. The address never holds a name, email or id (BR-24). Design in Tech Spec ADR-09. Whether opens by mail scanners are filtered is G-28.
+- Alternatives considered: Keep anonymous UTM links; an outside analytics tool.
+- Affects IDs: D-09, CAP-11, BR-24, BR-26, T-20, ADR-09, G-14, G-28
+- Reverse if: Contacts complain, or the opens prove unreliable.
+
+## DL-018 — The client's name lives only on the gig record
+- Date: 3 Dec 2026 (Ian, answers to G-19 and G-20)
+- Status: Accepted
+- Context: The calendar event description carried "Contact: <client name>", and with `add_members` it reached members' personal calendars. The link builder filled the campaign from the gig title.
+- Decision: No calendar event carries the client's name, fees or notes (BR-38). The option to put events on members' calendars stays. A link's campaign is never filled from the gig (BR-24). Whether the event title (the gig title) may name the client is G-30.
+- Alternatives considered: Allow the name in the band calendar only; drop `add_members`.
+- Affects IDs: BR-24, BR-38, T-12, T-18, G-19, G-20, G-30
+- Reverse if: Not applicable.
+
+## DL-019 — Pipeline stages to be revised
+- Date: 3 Dec 2026 (Ian, answer to G-13)
+- Status: Accepted; DL-006 is under revision
+- Context: DL-006 recorded six stages as built, for confirmation.
+- Decision: Ian will give a revised list of stages. Until then the six stages stay. The change is plan step 16, spec first.
+- Alternatives considered: Confirm the six stages.
+- Affects IDs: D-08, BR-07, BR-11, BR-12, BR-38, BR-45, BR-47, G-13
+- Reverse if: Not applicable.
+
+## DL-020 — Defaults confirmed
+- Date: 3 Dec 2026 (Ian)
+- Status: Accepted
+- Context: The first spec-critique recorded behaviour no source stated as gaps with defaults (DL-014).
+- Decision: Defaults accepted for G-16, G-18, G-21, G-22, G-24 and G-25. For G-23, a payment's paid date can be any date (plan step A10); the import still never dates a payment in the future.
+- Alternatives considered: Not applicable.
+- Affects IDs: BR-03, BR-43, BR-46, G-16, G-18, G-21, G-22, G-23, G-24, G-25, T-19
+- Reverse if: Not applicable.

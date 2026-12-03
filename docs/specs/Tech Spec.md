@@ -1,6 +1,6 @@
-# GW-CRM — Tech Spec v1.1
+# GW-CRM — Tech Spec v1.2
 
-Implements: Business Spec v0.2   ·   Status: Draft   ·   Owner: Ian
+Implements: Business Spec v0.3   ·   Status: Draft   ·   Owner: Ian
 
 GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front end. Row-level security in the database keeps each band's data apart.
 
@@ -10,6 +10,7 @@ GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front e
 | 0.x | 10 Nov 2026 | Design document `docs/designs/tech-spec.md`, brought in line with the code after the 10 Nov drift report | None (no IDs then) |
 | 1.0 | 3 Dec 2026 | Moved to `docs/specs/`. Put in the spec template: behaviour by capability, verification strategy, decisions, technical gap register and traceability to the Business Spec. Security section now names every `withSystem` caller (calendar token reads were missing). No behaviour changed | All |
 | 1.1 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/tech-spec-2026-12-03.md`): money section states payments only meet BR-40 today; sent-email lock and payment checks described where they really are; agent access held until G-04; retention and session defaults; one-process limit; BR-11 and CAP-20 traceability corrected; T-11 to T-17 added for defects found; ADR-08 for the Origin check (was T-02); deferred reasons for BR-54 to BR-56 | BR-10, BR-11, BR-24, BR-27, BR-30, BR-31, BR-40, BR-45, BR-54 to BR-56, CAP-20, G-16 to G-25 |
+| 1.2 | 3 Dec 2026 | Follows Business Spec v0.3: agent role design (BR-59); password reset and Users page (BR-57, BR-58); per-contact tracking design (ADR-09, T-20); client name out of calendar events (T-18); paid-date limit removed (T-19) | CAP-02, CAP-03, CAP-11, CAP-21, BR-24, BR-26, BR-38, BR-43, BR-53, BR-57, BR-58, BR-59, D-09, D-11, G-26 to G-30 |
 
 ## 1. Architecture overview
 
@@ -61,8 +62,8 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP | Rules | Enforced where |
 |---|---|---|
 | CAP-01 | BR-01, BR-02, BR-05, BR-06 | DB: row-level security on every tenant table, `visible_tenants()`, `auth_lookup(email)` (0001, 0002, 0007). Server: `src/auth.ts:authenticate` re-reads the role per request; `src/db.ts:withTenant`; login rate limit in `src/app.ts`; dummy hash for unknown users in `src/passwords.ts`; 12-character minimum in `src/cli/create-user.ts` |
-| CAP-02 | BR-02, BR-04, BR-06 | DB: only `is_admin()` can write `membership`. Server: `src/cli/create-user.ts` (no screen yet, T-05) |
-| CAP-03 | BR-06 | Not built (T-05, G-11) |
+| CAP-02 | BR-02, BR-04, BR-06, BR-58 | DB: only `is_admin()` can write `membership`. Server: `src/cli/create-user.ts` today; Users page and routes planned (T-05) |
+| CAP-03 | BR-06, BR-57 | Not built (T-05) |
 | CAP-04 | BR-13, BR-14 | DB: lead block columns and checks on `gig` (0004). Server: `src/routes/gigs.ts` zod schema |
 | CAP-05 | BR-03, BR-07, BR-08, BR-09, BR-10, BR-11, BR-12 | DB: stage and postponed checks on `gig`. Server: `src/routes/gigs.ts` PATCH (clears postponed and lost reason, logs stage change). Client: order and card flags in `web/src/stages.ts`; archive confirm in `GigDrawer.tsx` |
 | CAP-06 | BR-13, BR-14 | DB and server as CAP-04 |
@@ -70,7 +71,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP-08 | BR-18, BR-19 | DB: activity kind check, only tasks carry due and completed (0005). Server: `src/routes/activity.ts` |
 | CAP-09 | BR-20, BR-21, BR-44 | Server: `GET /api/followups`. Client: `FollowUps.tsx`, overdue wording in `web/src/activity.ts`. No scheduler or sender exists in the server, which runs only an hourly session purge |
 | CAP-10 | BR-22 | DB: unique (tenant, name) on `template`. Client: `renderTemplate` in `web/src/activity.ts` |
-| CAP-11 | BR-23, BR-24, BR-25, BR-26 | Server: `src/links.ts:tagUrl`, `src/routes/links.ts`. DB: `link_click.origin` |
+| CAP-11 | BR-23, BR-24, BR-25, BR-26 | Server: `src/links.ts:tagUrl`, `src/routes/links.ts`. DB: `link_click.origin`. Per-contact tokens and `/l/<token>`: not built (T-20) |
 | CAP-12 | BR-17, BR-21, BR-27, BR-28, BR-29, BR-30, BR-31 | Server: `src/routes/email.ts`, `src/email.ts`; a sent email's body is locked only by the server's PATCH (`AND delivery IS NULL` in `src/routes/activity.ts`). DB: unique request id |
 | CAP-13 | BR-32, BR-33, BR-34 | DB: SECURITY DEFINER `public_subscribe`, `public_set_subscription` (0009). Server: `src/routes/public.ts`, `src/tokens.ts`, per-route rate limits |
 | CAP-14 | BR-35 | Server: `PUT /api/contacts/:id/subscription` in `src/routes/subscribers.ts` |
@@ -80,7 +81,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP-18 | BR-45 | Server: `askForTestimonial` in `src/routes/gigs.ts`. "Once" is found by matching the to-do's text (T-15) |
 | CAP-19 | BR-46, BR-47, BR-48, BR-49, BR-50, BR-51 | Server: `src/import/plan.ts` (pure), `src/import/rules.ts`, `src/import/load.ts` (idempotent), `src/cli/import.ts` (`--dry-run`, `--yes`, `EXPECTED` counts). Repo: `.gitignore` |
 | CAP-20 | BR-01 | Server: `src/routes/venues.ts` (list and add only) |
-| CAP-21 | BR-52, BR-53 | Section "Agent access". BR-53 is not enforced by the API (T-04) |
+| CAP-21 | BR-52, BR-53, BR-59 | Section "Agent access". The agent role is not built (T-04) |
 | CAP-22 | | Not built (T-08) |
 | CAP-23 | BR-54, BR-55, BR-56 | Deployment above. Backups and the switch are not built (`docs/plan.md`) |
 
@@ -100,7 +101,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 
 ### Agent access (CAP-21, D-11)
 
-**No agent login is created until G-04 is resolved** (constitution 8.6; creating a login is a gate under 8.10). The steps below are the intended design, not current practice.
+Decided 3 Dec 2026 (DL-015): agents use a dedicated `agent` role (BR-59). It is not built yet (T-04), and no agent login is created until it is (constitution 8.6; creating a login is a gate under 8.10). The steps below are the intended design, not current practice.
 
 Decided 10 Nov 2026: the Band Ops agents log in as a service-account user with a fixed role, not with an API token.
 
@@ -108,8 +109,7 @@ Decided 10 Nov 2026: the Band Ops agents log in as a service-account user with a
 - The agent calls `POST /api/login`, keeps the `gwcrm_session` cookie, and calls `POST /api/session/tenant` to pick the band. When a call returns 401 because the session ended, it logs in again.
 - Requests with no `Origin` header pass the origin check, so a server-side agent needs no entry in `ALLOWED_ORIGINS`.
 - Everything the agent writes is attributed to the service account (`created_by`), so its actions show separately in the activity log.
-- Role: `member` is the narrowest role that can create contacts and gigs. It can also send email (`POST /api/email/send`) and edit any gig. Nothing in the API stops that, so until a narrower role exists, the "nothing sent without approval" rule depends on the agent's own approval gates. `read_only` can't write, and `admin` must not be used.
-- Open: whether to add a dedicated agent role in the database that can create and update contacts, gigs and activity but cannot send email or change payments.
+- Role: a new membership role `agent`. In the database, `writes_allowed()` is true for it; the email send, test-send and export routes and every payment route, plus changes to `fee_quoted` and `fee_note`, refuse it in the server and, for payments, in row-level security. Extra rights for a named agent (G-26) are added to the role only after a spec change. `member` must not be used for an agent: it can send email.
 
 ### Retention, sessions and residency
 
@@ -158,7 +158,16 @@ Most routes need a login and an active band, and writes also need a member or ad
 - A gig that is Confirmed (and not postponed) or Played, not archived, and dated has an event in the band's chosen calendar. The event is updated when the gig changes and removed otherwise. Fees and notes never go in it.
 - Sync runs one gig at a time, skips unchanged events, and never fails a gig save. A problem is stored in `gig_calendar_problem` and shown on the gig.
 
-### UTM links (CAP-11, D-09)
+### Tracking links (CAP-11, D-09)
+
+Decided 3 Dec 2026 (DL-017), not built (T-20): every link is unique to a contact and every open is recorded.
+
+- The address sent to the contact is `<PUBLIC_URL>/l/<token>`. The token is 128 random bits, stored on `outbound_link`, and maps to the contact, the gig if any, and the tagged destination.
+- `GET /l/<token>` needs no login. Through a SECURITY DEFINER function, like the public forms, it records a `link_click` (origin `tracked`) and an activity entry "Opened <link name>" on the contact and gig, then redirects (302) to the destination with its UTM values. An unknown token shows a plain page and records nothing. The route is rate limited.
+- The destination address still carries no contact identifier (BR-24); only GW-CRM can map the token to the person.
+- Links built before this change keep working as plain UTM addresses with manual clicks.
+
+As built in phase 4 (to be replaced):
 
 A tagged link is built on the server from a saved link or a one-off web address.
 
@@ -167,7 +176,7 @@ A tagged link is built on the server from a saved link or a one-off web address.
 - Values are lower-cased and made link-safe.
 - Source, medium, campaign and content are stored on the link record, and a note with the address is added to the activity log.
 - The server adds no contact identifier to the address, so a visit shows which link worked, not who clicked. Campaign and content are free text typed by a person, so BR-24 also depends on what they type; the screen currently pre-fills the campaign from the gig title (T-12, G-20).
-- Clicks are recorded by hand (origin manual) until an analytics tool is chosen.
+- Clicks are recorded by hand (origin manual).
 
 ## 6. Verification strategy
 
@@ -194,6 +203,7 @@ Rules that only a screen can show (archive confirm, Do not email chip, read-only
 | ADR-06 | Google Calendar free/busy plus event write per band | D-07 | Availability table | |
 | ADR-07 | One container serves the API and the built screens, and migrates on start under an advisory lock | D-13 | Separate web host | |
 | ADR-08 | Requests with no `Origin` header pass the origin check, so a server-side agent needs no allowed origin. The check protects browsers only | D-11 | Require an allow-listed origin on every changing request | A non-browser client other than an agent appears, or cookies stop being SameSite=Lax |
+| ADR-09 | Opens are recorded by sending the contact through a GW-CRM redirect with a random token, not by an analytics tool or a pixel | D-09, BR-24, BR-26 | Contact id in the UTM values; third-party link tracker | Contacts or the law require consent before an open is recorded |
 
 ## 8. Technical gap register
 Gaps the Business Spec does not answer, and known shortfalls against it. Default assumption stated for each.
@@ -202,20 +212,23 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | T-01 | No browser tests. The earlier plan named Playwright | Screen-only rules are checked by hand through `spec-verify` | No | Open |
 | T-02 | Moved to ADR-08 (requests with no `Origin` header) | See ADR-08 | No | Closed |
 | T-03 | The import checks fans kept (1,274), merged groups (27), contacts copied (37), undated gigs (15), venues (129) and logins (15), but not the 82 gigs or the 22 band memberships in BR-46 | Add both to `src/cli/import.ts:EXPECTED` | No | Open |
-| T-04 | `member` can send email and change payments, so BR-53 is not enforced by the API for an agent | No agent login until G-04 is decided | Yes (G-04) | Open |
-| T-05 | Password reset and inviting users have no screens or routes; `npm run create-user` is the only way | As is until G-11 is decided | Yes (G-11) | Open |
+| T-04 | `member` can send email and change payments, so it cannot be used for agents | Decided: a dedicated `agent` role (BR-59), built in plan step 8 | No (answered, G-04) | Open |
+| T-05 | Password reset and the Users page have no screens or routes; `npm run create-user` is the only way | Decided: self-service reset by email (BR-57) and an admin Users page (BR-58), built in plan step 7 | No (answered, G-11, G-17) | Open |
 | T-06 | `contact_role` is filled by the import only. No route adds, edits or removes a role, so BR-16 holds only for imported contacts | Add role editing to the contact drawer and API | No | Open |
 | T-07 | The import's `--dry-run` writes nothing and `--yes` guards are not covered by a test | Add a test of the command's argument handling | No | Open |
 | T-08 | Combined two-band view: `app.tenant_ids` accepts two ids, but no route or screen uses it | Not built until G-15 is decided | Yes (G-15) | Open |
 | T-09 | No automated backup or restore drill is configured or documented (BR-54) | Use Railway's automated Postgres backups and do one restore into a scratch database before cutover | No | Open |
 | T-10 | The 12-character password minimum is checked only in `create-user`, with no test | Add a test when password reset (T-05) adds a second place passwords are set | No | Open |
 | T-11 | Gig fee and budget are read as JavaScript numbers: no 2-decimal rule, floating point on the way in, and an archived gig's fee can still be changed (BR-40, BR-10) | Fix: validate as text with the money rule and refuse fee changes on archived gigs (plan step A2) | No | Open |
-| T-12 | The link builder pre-fills the campaign from the gig title and its placeholder suggests a client surname (BR-24) | Fix: no pre-fill from the gig title, neutral placeholder (plan step A3), unless G-20 says otherwise | Yes (G-20) | Open |
+| T-12 | The link builder pre-fills the campaign from the gig title and its placeholder suggests a client surname (BR-24) | Fix: no pre-fill from the gig title, neutral placeholder (plan step A3) | No (answered, G-20) | Open |
 | T-13 | `EMAIL_PROVIDER=log` is accepted in production and records sends as sent (BR-31) | Fix: refuse `log` when `NODE_ENV=production` (plan step A4) | No | Open |
 | T-14 | The daily email cap is counted before insert under READ COMMITTED; concurrent sends can exceed it (BR-30) | Fix: take a per-band advisory lock around count and insert (plan step A7) | No | Open |
 | T-15 | The testimonial to-do is found by its text; an edited to-do, or two Played saves at once, can give a second one (BR-45) | Accepted for now: low harm; revisit if duplicates are seen | No | Open |
 | T-16 | Unsubscribe through the link overwrites a bounced or suppressed status, and undo then subscribes the person (BR-33, BR-34) | Fix in a new migration: leave bounced and suppressed unchanged (plan step A1) | No | Open |
 | T-17 | An email row left at `delivery = 'sending'` if the process dies between insert and provider call counts against the cap, and a retry with the same request id returns it, so it is never sent | Accepted for now: the person sees it unsent in the log and can send a new message | No | Open |
+| T-18 | The calendar event description says "Contact: <client name>" (`desiredEvent` in `src/calendar.ts`), against BR-38. The event title is the gig title, which may also name the client (G-30) | Fix: remove the contact line (plan step A9); the title waits for G-30 | No | Open |
+| T-19 | A payment's paid date is refused more than 2 days ahead (`latestPaidDate` in `src/routes/payments.ts`), against BR-43 | Fix: remove the limit; keep the import rule that imported payments are never future-dated (plan step A10) | No | Open |
+| T-20 | Per-contact tracking (D-09, BR-24, BR-26) is not built: needs a token column, the public `/l/<token>` route, a SECURITY DEFINER function and a new `link_click` origin | Build in plan step 15 (migration) | No | Open |
 
 ## Appendix A — Traceability
 | ID | Where implemented | Verified by |
@@ -243,9 +256,9 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-21 | No sender or scheduler in `src/server.ts` | Code inspection |
 | BR-22 | `template` unique (0005); `renderTemplate` | `test/contacts.test.ts` "refuses a repeated name"; `web/src/activity.test.ts` "renderTemplate" |
 | BR-23 | `src/links.ts:tagUrl` | `test/links.unit.test.ts` |
-| BR-24 | `src/links.ts:tagUrl` adds no contact identifier; campaign text is typed by a person (T-12) | Code inspection; no test asserts the absence of identifiers |
+| BR-24 | As built: `src/links.ts:tagUrl` adds no contact identifier. Token links: not built (T-20); campaign pre-fill from the gig title: T-12 | Code inspection; token tests come with plan step 15 |
 | BR-25 | `src/routes/links.ts` | `test/links.test.ts` "tags a saved link, stores it, and notes it in the activity log" |
-| BR-26 | `POST /api/links/:id/clicks`, `link_click.origin` | `test/links.test.ts` "records a click by hand and counts it" |
+| BR-26 | Not built (T-20). As built: clicks recorded by hand, `POST /api/links/:id/clicks` | `test/links.test.ts` "records a click by hand and counts it" (old behaviour) |
 | BR-27 | `src/routes/email.ts`; sent-email lock in the server's PATCH in `src/routes/activity.ts` (no database lock) | `test/email.test.ts` "sends from the band address…", "the saved copy of a sent email cannot be edited" |
 | BR-28 | `src/routes/email.ts` | `test/email.test.ts` "refuses a message with an unfilled merge field", "refuses a contact with no email, a bounced address…", "an unsubscribed person is only emailed after an explicit confirm" |
 | BR-29 | Request id in `src/routes/email.ts` | `test/email.test.ts` "the same request never sends twice, even two at once" |
@@ -257,12 +270,12 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-35 | `src/routes/subscribers.ts` | `test/subscribe.test.ts` "needs an email, and a note of where they agreed" |
 | BR-36 | `GET /api/export/subscribers` | `test/subscribe.test.ts` "the subscriber export" |
 | BR-37 | `src/calendar.ts` free/busy | `test/calendar.test.ts` "conflicts" |
-| BR-38 | `src/calendar.ts` event sync | `test/calendar.test.ts` "events follow the gig" |
+| BR-38 | `src/calendar.ts` event sync; client name still in the description (T-18) | `test/calendar.test.ts` "events follow the gig" |
 | BR-39 | `gig_calendar_problem`; sync outside the save | `test/calendar.test.ts` "a Google failure never blocks the gig…" |
 | BR-40 | Payments: `numeric(10,2)` (0004), server rule in `src/routes/payments.ts`, `gig_money` (0012), `web/src/money.ts:validAmount`. Fee and budget: not met (T-11) | `test/money.test.ts` "only accepts dollars and cents above zero" (payments only) |
 | BR-41 | `POST /api/gigs/:id/payments/plan` | `test/money.test.ts` "splits an odd fee so deposit and balance add up exactly" |
 | BR-42 | `gig_money` | `test/money.test.ts` "moves unpaid, part paid, paid, and overpaid…", "shows a gap when payments do not match the fee" |
-| BR-43 | `src/routes/payments.ts` | `test/money.test.ts` "locks a received payment from deletion…", "writes who got paid into the gig notes" |
+| BR-43 | `src/routes/payments.ts`; paid date limited to 2 days ahead (T-19) | `test/money.test.ts` "locks a received payment from deletion…", "writes who got paid into the gig notes" |
 | BR-44 | `GET /api/followups` | `test/money.test.ts` "follow-ups list unpaid payments with a due date, and played gigs still owing" |
 | BR-45 | `askForTestimonial` (text match, T-15) | `test/money.test.ts` "testimonial reminder" |
 | BR-46 | `src/import/plan.ts`; `src/cli/import.ts:EXPECTED` | `test/import.test.ts` "what is left out", "merges the same email…", "copies only the RockSolid fans…"; 82 gigs and 22 memberships not checked (T-03) |
@@ -272,10 +285,13 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-50 | `src/cli/import.ts`; `src/import/load.ts` | `test/import.test.ts` "loads, and a second load adds nothing"; dry run and `--yes`: none (T-07) |
 | BR-51 | `.gitignore` (`exports/`, `*.csv`, `import-report/`) | Code inspection |
 | BR-52 | `created_by` on contact, gig, activity, links | `test/contacts.test.ts` "logs a call…with the author"; no service account yet |
-| BR-53 | Not enforced (T-04) | None |
+| BR-53 | Not enforced until the agent role exists (T-04) | Plan step 8 |
 | BR-54 | Deferred: nothing is deployed yet (T-09) | Plan step 6 |
 | BR-55 | Deferred: cutover is a one-day manual procedure, not code | Plan step 13 (check list in `docs/reviews/`) |
 | BR-56 | Deferred: a decision by Ian, not code | Plan step 14 (written record in `docs/reviews/`) |
+| BR-57 | Not built (T-05) | Plan step 7 |
+| BR-58 | Not built (T-05); `create-user` adds or updates only | Plan step 7 |
+| BR-59 | Not built (T-04) | Plan step 8 |
 | CAP-01 | `src/routes/auth.ts` | `test/api.test.ts` "login" |
 | CAP-02 | `src/cli/create-user.ts` | Manual |
 | CAP-03 | Not built (T-05) | |
@@ -307,33 +323,38 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | D-06 | ADR-05 | `test/email.test.ts` |
 | D-07 | ADR-06 | `test/calendar.test.ts` |
 | D-08 | `STAGES` in `src/routes/gigs.ts`; `gig.stage` check | `test/gigs.test.ts` |
-| D-09 | `src/links.ts` | `test/links.unit.test.ts` |
+| D-09 | ADR-09; not built (T-20). Phase 4 UTM links in `src/links.ts` until then | Plan step 15 |
 | D-10 | ADR-03; no invoice or ledger tables | Code inspection |
-| D-11 | ADR-04 | Not built |
+| D-11 | ADR-04; agent role not built (T-04) | Plan step 8 |
 | D-12 | `docs/plan.md` cutover steps | Plan step |
 | D-13 | ADR-07 | Not deployed yet |
 | G-01 | `gig.credits_spent` recorded, no rule | |
 | G-02 | `link_click.origin = 'manual'` | |
 | G-03 | Not built | |
-| G-04 | T-04 | |
+| G-04 | T-04; agent role (BR-59) | |
 | G-05 | `created_by`, `created_at`, stage-change log | |
 | G-06 | Venue picked in `NewGigDialog.tsx`, no screen | |
 | G-07 | `gig.budget`, `gig.drive_miles`, `gig.event_type` | |
 | G-08 | Nothing measured | |
 | G-09 | Outside this repo | |
 | G-10 | Per-address limit only | |
-| G-11 | T-05 | |
+| G-11 | T-05; BR-57 | |
 | G-12 | `America/Los_Angeles` in `src/import/` | `test/import.unit.test.ts` "dates and times" |
-| G-13 | As D-08 | |
-| G-14 | As D-09 | |
+| G-13 | Stages in `STAGES` (`src/routes/gigs.ts`) and the `gig.stage` check; revision waits for Ian's list | |
+| G-14 | T-20; ADR-09 | |
 | G-15 | T-08 | |
 | G-16 | Values listed in the Business Spec, as built | |
-| G-17 | `create-user` adds or updates only; removal by SQL | |
+| G-17 | T-05; BR-58 | |
 | G-18 | `src/cli/import.ts` prints DIFF lines for the import report | |
-| G-19 | `calendar_settings.add_members` (0011); attendees in `src/calendar.ts` | `test/calendar.test.ts` "can also put the event on sharing members…" |
+| G-19 | `calendar_settings.add_members` (0011); client name removal: T-18 | `test/calendar.test.ts` "can also put the event on sharing members…" |
 | G-20 | T-12 | |
 | G-21 | `PUT /api/calendar/share` uses the tenant guard, not the write guard | |
 | G-22 | `web/src/styles.css` hides the Calendar button on phones | |
-| G-23 | `latestPaidDate` in `src/routes/payments.ts` | `test/money.test.ts` "refuses a paid date well in the future" |
+| G-23 | T-19 | `test/money.test.ts` "refuses a paid date well in the future" |
 | G-24 | `src/import/plan.ts` | `test/import.test.ts` "makes a contact from the gig booking details when nobody is linked" |
 | G-25 | Section 4, "Limits of one process" | |
+| G-26 | Agent role design in section 4 | |
+| G-27 | Not built (T-05) | |
+| G-28 | Not built (T-20) | |
+| G-29 | Not built (T-05) | |
+| G-30 | `desiredEvent` summary in `src/calendar.ts` (T-18) | |
