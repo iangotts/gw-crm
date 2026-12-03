@@ -1,6 +1,6 @@
-# GW-CRM — Business Spec v0.1
+# GW-CRM — Business Spec v0.2
 
-Status: Draft   ·   Owner: Ian   ·   Companions: Tech Spec v1.0, UI Spec v1.0
+Status: Draft   ·   Owner: Ian   ·   Companions: Tech Spec v1.1, UI Spec v1.1
 
 This is the authority for GW-CRM. It was written on 3 Dec 2026 when the project adopted the spec workflow, after phases 1 to 9 were already built. Its sources, in order of weight:
 
@@ -14,6 +14,7 @@ Nothing here is new scope. A rule that no source states is not in this spec.
 | Version | Date | Change | IDs touched |
 |---|---|---|---|
 | 0.1 | 3 Dec 2026 | First version, rebuilt from Build Plan v2, the lead process notes, the decision log and the as-built code | All |
+| 0.2 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/business-spec-2026-12-03.md`): Operator and System actors; BR-03 allows disabled controls; glossary; BR-05, BR-12, BR-30, BR-32, BR-38, BR-42 now state the built behaviour exactly, with as-built values marked; BR-34 covers suppressed; BR-40 defines money amounts; BR-46 ties its figures to the 5 Nov export; BR-56 names Ian; reverse conditions for D-04, D-12, D-13. Open questions from the review recorded as G-16 to G-25 | D-04, D-12, D-13, BR-03, BR-05, BR-12, BR-30, BR-32, BR-34, BR-38, BR-40, BR-42, BR-46, BR-55, BR-56, G-16 to G-25 |
 
 ## 1. Purpose and users
 
@@ -25,6 +26,8 @@ Users:
 - **Read-only member** (GW-GIG "viewer"): sees the pipeline and contacts, changes nothing.
 - **Fan or prospect** (no login): signs up for, or leaves, the band's email list on a public page.
 - **Band Ops agent** (later): software that acts as a named service-account user. It drafts; a person approves anything that leaves the system.
+- **Operator** (Ian today): has the database owner login and Railway access. Runs `create-user`, the import, migrations and deploys from a computer, outside the app.
+- **System**: GW-CRM itself, acting on a person's save (for example adding the testimonial to-do, or keeping the calendar event in step). It never acts on a timer.
 
 Success: no lead is dropped and every reply owed on a booking platform is sent on time. The first release is judged on speed of entering a lead and following it up, not on automation (Build Plan v2, self-critique). Measures are an open gap (G-08).
 
@@ -34,7 +37,7 @@ Success: no lead is dropped and every reply owed on a booking platform is sent o
 | D-01 | GW-CRM is a standalone app with one tenant per band. It has no integration with GW-GIG. Gigs and contacts live only in GW-CRM | A second system of record syncing with GW-GIG is its own burden; GW-GIG privacy rules are not band-scoped | Extend GW-GIG with Bubble workflows (Build Plan v1, Track B) | A third band or a GigWorks product needs the CRM inside GigWorks |
 | D-02 | Ian creates the two tenants. There is no self-serve band sign-up | Only two bands are planned | Self-serve, first user becomes admin | Other bands are planned |
 | D-03 | A client who contacts both bands has a separate record in each band | Keeps each band's data private and the build simple | One shared contact | The bands want shared history for the same client |
-| D-04 | The screens are a small web app. Phone use during a call is the main test | Leads arrive on a phone | A low-code tool over the database | |
+| D-04 | The screens are a small web app. Phone use during a call is the main test | Leads arrive on a phone | A low-code tool over the database | Phone use stops being the main way leads are worked |
 | D-05 | Import Jane Blonde gigs dated on or after 5 Nov 2024; undated gigs are not imported. Import rules are those Ian confirmed on 5 Nov 2026 (section 4, import rules) | Two years of history is enough; undated rows are mostly abandoned leads | All gigs; open gigs only | The bands need older gig history |
 | D-06 | Email from GW-CRM is one-to-one: a person presses Send for every message, through SendGrid. Bulk email to fans is done outside GW-CRM from a consented export | GW-GIG already uses SendGrid; bulk sending needs campaign and complaint handling GW-CRM does not have | Export only (no sending); bulk campaigns from GW-CRM | The bands want campaigns sent from GW-CRM |
 | D-07 | Availability comes from each person's own Google Calendar as busy times only, and confirmed gigs are added to a band calendar. Availability is not moved from GW-GIG | Google Calendar is already the band's system of record; members change nothing | Leave availability in GW-GIG only; an availability table in GW-CRM | Members will not connect calendars |
@@ -42,8 +45,8 @@ Success: no lead is dropped and every reply owed on a booking platform is sent o
 | D-09 | Tracking links are web addresses tagged with UTM values that name the band, the medium and the campaign, never the person. Clicks are recorded by hand until an analytics tool is chosen. **[as built, confirm]** | Privacy: a visit shows which link worked, not who clicked | A unique tracking URL per contact with opens written to the activity log (Build Plan v2, phase 4) | Ian needs to know which person opened a link (G-14) |
 | D-10 | Money is a fee, a deposit and balance plan, and payments a person marks paid. No invoices, ledger, tax or bank links | Clients pay by check or Venmo; GW-GIG's accounting tables were empty | A ledger; an invoicing tool | The bands want invoices from GW-CRM |
 | D-11 | Agents are not part of the first release. When they come, each agent logs in as a service-account user with a fixed role, never admin, and nothing it drafts is sent without a person's approval | Keeps the first release simple; one way in for people and agents | A scoped API token (Build Plan v1) | Session login proves unworkable for an agent |
-| D-12 | The switch from GW-GIG is big-bang: on one day both bands stop entering fans and gigs in GW-GIG, the final export is imported, and nothing syncs back | Nothing syncs back, so running both would mean entering everything twice | A period of running both apps | |
-| D-13 | Hosting is one Railway project: a Postgres database and one service | The rest of the band's stack is on Railway | Vercel plus a separate database host | |
+| D-12 | The switch from GW-GIG is big-bang: on one day both bands stop entering fans and gigs in GW-GIG, the final export is imported, and nothing syncs back | Nothing syncs back, so running both would mean entering everything twice | A period of running both apps | A third band or a GigWorks product needs the CRM inside GigWorks (DL-001) |
+| D-13 | Hosting is one Railway project: a Postgres database and one service | The rest of the band's stack is on Railway | Vercel plus a separate database host | Railway cannot meet backup or cost needs (DL-001) |
 
 ## 3. Capabilities
 | ID | Capability | Actor | Outcome |
@@ -73,20 +76,22 @@ Success: no lead is dropped and every reply owed on a booking platform is sent o
 | CAP-23 | Run the system in production and switch from GW-GIG | Admin | GW-CRM is live on Railway, backed up, and GW-GIG no longer takes fans or gigs |
 
 ## 4. Business rules
+
+Terms: an **open** lead is a gig at New, Evaluating or In conversation. A **booked** gig is Confirmed. A **closed** gig is Played or Lost. **Upcoming** means dated today or later, or not dated yet. A to-do is **finished** when it is ticked. Values marked **[as built, confirm]** come from the code, not from a source; G-16 asks Ian to confirm them.
 | ID | Rule | Applies to | Testable statement |
 |---|---|---|---|
 | BR-01 | A person sees and changes only the data of the band they are working in. This holds even if the application has a bug | CAP-01, all | Given users in two bands, when a user of band A asks for any band B record by id, list or search, then nothing from band B is returned or changed |
 | BR-02 | A person can work in a band only while they are a member of it. A role change or removal takes effect on their next request | CAP-01, CAP-02 | Given a member is removed from a band, when they make their next request, then it is refused |
-| BR-03 | Read-only members can look but cannot change anything, and see no edit controls | All | Given a read-only member, when they try any create, edit, send, export or payment action, then it is refused and the screen shows no edit control |
+| BR-03 | Read-only members can look but cannot change anything; edit controls are hidden or shown disabled | All | Given a read-only member, when they try any create, edit, send, export or payment action, then it is refused and the screen offers no enabled edit control |
 | BR-04 | Only an admin changes band settings (email sender, band calendar) and memberships | CAP-02, CAP-12, CAP-16 | Given a member who is not admin, when they change the email sender or the band calendar, then it is refused |
-| BR-05 | A failed login gives the same answer for a wrong password, an unknown email and a disabled user, and login is limited to 10 tries a minute per address | CAP-01 | Given the three failure cases, when each logs in, then the answer is the same; the eleventh try in a minute is refused |
+| BR-05 | A failed login gives the same answer for a wrong password, an unknown email and a disabled user, and login is limited to 10 tries a minute per IP address **[as built, confirm]** | CAP-01 | Given the three failure cases, when each logs in, then the answer is the same; the eleventh try in a minute from one IP address is refused |
 | BR-06 | A password has at least 12 characters | CAP-01, CAP-02, CAP-03 | Given an 11-character password, when it is set, then it is refused |
 | BR-07 | A gig is in exactly one of the six stages. Postponed is allowed only on Confirmed, and leaving Confirmed clears it | CAP-05 | Given a New gig, when it is set to postponed, then it is refused; given a postponed Confirmed gig moved to Played, then postponed is cleared |
 | BR-08 | Every stage change is written to the gig's activity log | CAP-05 | Given a gig moved from New to Evaluating, then the log shows the move, who made it and when |
 | BR-09 | A lost gig may carry a reason. The reason is cleared when the gig moves out of Lost | CAP-05 | Given a Lost gig with a reason, when it moves to Evaluating, then the reason is empty |
 | BR-10 | Archiving a gig needs a second click to confirm. Archived gigs leave the pipeline and cannot have money changed | CAP-05, CAP-17 | Given an archived gig, then it is not on the pipeline and a payment change on it is refused |
 | BR-11 | The pipeline answers "what needs me next": open stages show upcoming dates first, soonest at the top, then undated leads, with past-dated leads folded away; Confirmed shows past gigs first so they get marked Played; Played and Lost show the latest 8 | CAP-05 | Given open leads dated next week, tomorrow and undated, then the order is tomorrow, next week, undated |
-| BR-12 | A gig card warns when: postponed; a booked gig's date has passed (Played?); an open lead's date has passed; an upcoming booked gig lacks a date, start time, contact or fee (Missing details); a reply is owed or overdue; a follow-up is due | CAP-05, CAP-09 | Given a Confirmed gig dated yesterday, then its card shows Played? |
+| BR-12 | A gig card warns when: it is postponed; a booked, not postponed gig's date has passed (Played?); an open lead's date has passed (Past date); an upcoming booked gig has no date, start time, contact, or fee or fee note (Missing details); a reply is owed or overdue; a follow-up is due | CAP-05, CAP-09 | Given a Confirmed, not postponed gig dated yesterday, then its card shows Played? |
 | BR-13 | A lead records: where it came from (platform) and its address, event type, indoor or outdoor, hours, budget, whether the phone is verified, credits spent, drive miles, which band was pitched, the decision (pursue or decline) and the decline reason | CAP-04, CAP-06 | Given a new lead with each field filled, when it is saved and reopened, then every field is as entered |
 | BR-14 | A single request is pitched to one band, not both. The lead records which band was pitched | CAP-06 | Given a lead, then it holds one band pitched value |
 | BR-15 | A contact's email is unique within a band; the same email may exist in the other band | CAP-07, D-03 | Given a contact with an email in band A, when a second is added with it in band A, then it is refused; in band B, then it is accepted |
@@ -104,23 +109,23 @@ Success: no lead is dropped and every reply owed on a booking platform is sent o
 | BR-27 | A person presses Send for every email. The message is saved in the log exactly as sent, with the provider's id, and cannot be edited afterwards | CAP-12 | Given a sent email, when someone edits its log entry, then it is refused |
 | BR-28 | An email is refused when the contact has no address, the address bounced or is suppressed, or a placeholder is unfilled. An unsubscribed contact is emailed only after an explicit confirm | CAP-12 | Given an unsubscribed contact, when Send is pressed without confirm, then nothing is sent |
 | BR-29 | The same send request never sends twice, even when repeated or sent twice at once | CAP-12 | Given one request sent twice at the same moment, then one email goes out |
-| BR-30 | Each band sends at most a set number of emails in 24 hours | CAP-12 | Given the cap reached, when another is sent, then it is refused |
+| BR-30 | Each band sends at most a set number of emails in 24 hours: 200 unless the environment sets another number **[as built, confirm]** | CAP-12 | Given the cap reached, when another is sent, then it is refused |
 | BR-31 | Email goes from the band's own sender address, set by an admin, with open and click tracking turned off. Without a configured provider, production refuses to send | CAP-12, BR-04 | Given no sender set, when Send is pressed, then it is refused |
-| BR-32 | The public sign-up is single opt-in with a consent tickbox, and has a hidden trap field, a minimum and maximum fill time, and rate limits. The consent wording is recorded | CAP-13 | Given a form sent within 3 seconds of loading, then nobody is subscribed |
+| BR-32 | The public sign-up is single opt-in with a consent tickbox, and has a hidden trap field, a fill time of at least 3 seconds and at most 2 hours **[as built, confirm]**, and rate limits. The consent wording is recorded | CAP-13 | Given a form sent within 3 seconds of loading, then nobody is subscribed |
 | BR-33 | A form never re-subscribes someone who unsubscribed, bounced or is suppressed, and answers the same whether or not the address is already on the list | CAP-13 | Given an unsubscribed contact, when they submit the form, then their status stays unsubscribed and the page says the same as for a new address |
-| BR-34 | Every unsubscribe link is unique to the contact, signed, and never expires. It unsubscribes only on confirm, and can be undone from the same link unless the address bounced | CAP-13 | Given an edited link, then it is refused; given a valid link visited, then nothing changes until confirm |
+| BR-34 | Every unsubscribe link is unique to the contact, signed, and never expires. It unsubscribes only on confirm, and can be undone from the same link. Using the link never changes a bounced or suppressed status, and never makes such a person subscribed | CAP-13 | Given an edited link, then it is refused; given a valid link visited, then nothing changes until confirm; given a bounced contact who confirms unsubscribe and then presses undo, then the status is still bounced |
 | BR-35 | Consent changed by hand needs an email address and a note of where they agreed | CAP-14 | Given a contact set to subscribed with no consent note, then it is refused |
 | BR-36 | The export holds only people with a subscribed record, each with their own unsubscribe link, and only admins and members can export | CAP-15 | Given one subscribed and one unsubscribed contact, then only the first is in the export |
 | BR-37 | Each person connects their own calendar and chooses which of their calendars each band may check. The band sees only busy times, never event names | CAP-16 | Given a shared calendar with an event "Doctor", then the band sees busy at that time and not the word Doctor |
-| BR-38 | A gig that is Confirmed and not postponed, or Played, dated and not archived, has one event in the band calendar, kept in step with the gig and removed otherwise. Fees and notes never go in the event | CAP-16 | Given a Confirmed gig moved to Lost, then its event is removed |
+| BR-38 | A gig has one event in the band calendar while it is (Confirmed and not postponed, or Played) and dated and not archived. The event is kept in step with the gig and removed otherwise. There is no event while the admin has not chosen a band calendar. Fees and notes never go in the event | CAP-16 | Given a Confirmed gig moved to Lost, then its event is removed |
 | BR-39 | A calendar problem never stops a gig being saved. It shows on the gig with a Try again button | CAP-16 | Given Google is failing, when a gig is confirmed, then the gig saves and shows the problem |
-| BR-40 | A money amount is greater than zero with at most 8 digits and 2 decimals. All sums are exact decimals, never floating point | CAP-17 | Given 0.1 + 0.2 in payments, then the total is exactly 0.30 |
+| BR-40 | A money amount is a gig's fee quoted, a lead's budget or a payment. Each has at most 8 digits and 2 decimals; a payment is greater than zero, a fee or budget is zero or more **[as built, confirm]**. All money is held and summed as exact decimals, never floating point | CAP-17 | Given 0.1 + 0.2 in payments, then the total is exactly 0.30; given a fee of 1500.005, then it is refused |
 | BR-41 | Plan deposit and balance rounds the deposit once and makes the balance the remainder, so the two always add up to the fee | CAP-17 | Given a fee of 1,001.01 and 33%, then deposit + balance = 1,001.01 |
-| BR-42 | A gig's payment state is Unpaid, Part paid, Paid or Overpaid, and a note shows when planned payments do not match the fee | CAP-17 | Given a fee of 2,000 and 500 received, then the state is Part paid |
+| BR-42 | A gig's payment state is No fee, Unpaid, Part paid, Paid or Overpaid. With no fee, payments received are compared with the payments planned. A note shows when planned payments do not match the fee | CAP-17 | Given a fee of 2,000 and 500 received, then the state is Part paid |
 | BR-43 | A person marks each payment paid, with the date received; nothing is guessed from a bank. A received payment cannot be removed until it is marked not paid, and both marks are logged | CAP-17, D-10 | Given a received payment, when it is deleted, then it is refused |
 | BR-44 | Follow-ups lists unpaid payments with a due date, and Played gigs that still owe money | CAP-17, CAP-09 | Given a Played gig with a fee and no payment, then it is listed as owed |
 | BR-45 | Marking a gig Played adds one to-do, two days out, to ask the contact for a testimonial, once per gig however often the stage changes. A gig with no contact gets no to-do | CAP-18 | Given a gig moved to Played, back and to Played again, then there is one testimonial to-do |
-| BR-46 | The import takes only Jane Blonde and ROCKSOLID; Jane Blonde gigs dated on or after 5 Nov 2024 (undated ignored); leaves out deleted and unsubscribed fans; merges fans with the same email; copies RockSolid-flagged fans into ROCKSOLID as contacts only | CAP-19, D-05 | Given the export, then counts match the plan figures (1,274 fans kept, 27 merged groups, 37 copied, 82 gigs, 15 undated, 129 venues) |
+| BR-46 | The import takes only Jane Blonde and ROCKSOLID; Jane Blonde gigs dated on or after 5 Nov 2024 (undated ignored); leaves out deleted and unsubscribed fans; merges fans with the same email; copies RockSolid-flagged fans into ROCKSOLID as contacts only | CAP-19, D-05 | Given the export, then counts for the 5 Nov 2026 export match its figures (1,274 fans kept, 27 merged groups, 37 copied, 82 gigs, 15 undated, 129 venues; 22 band memberships making 15 logins, from the 10 Nov build plan) |
 | BR-47 | Import maps GW-GIG statuses to stages: PITCH to New, ON THE LIST to Evaluating, IN-PROCESS to In conversation, CONTRACTED to Confirmed, PERFORMED to Played, POSTPONED to Confirmed flagged postponed, CANCELED to Lost (reason canceled), LOST to Lost, blank to New flagged for review | CAP-19 | Given a POSTPONED gig, then it lands Confirmed with postponed set |
 | BR-48 | Import fees: a plain-number Fee-Quote goes to the fee, anything else to the fee note as typed. A numeric Fee-Paid becomes one payment dated on the gig, or today for a future gig, never in the future, and is flagged for a hand check. A blank Fee-Paid is read as neither paid nor unpaid | CAP-19 | Given Fee-Quote "$1,500 + travel", then the fee is empty and the note holds the text |
 | BR-49 | Import logins come only from ACTIVE band members and have no password. ADMIN becomes admin, MEMBER member, VIEWER read-only | CAP-19 | Given an inactive band member, then no login is made |
@@ -129,8 +134,8 @@ Success: no lead is dropped and every reply owed on a booking platform is sent o
 | BR-52 | An agent logs in as its own service-account user with a band membership, never as admin, and everything it writes is attributed to it | CAP-21, D-11 | Given an agent creates a contact, then the contact shows the agent's user as its creator |
 | BR-53 | Nothing an agent drafts leaves the system without a person's approval | CAP-21, D-11, BR-21 | Given the agent's login, when it tries to send an email, then it is refused (not enforced yet: G-04) |
 | BR-54 | Production data is backed up automatically, and a restore has been tested before cutover | CAP-23 | Given a backup, when it is restored to a scratch database, then the app runs on it |
-| BR-55 | On the switch day: both bands stop entering fans and gigs in GW-GIG, a final export is kept as the backup, the import is run and its counts and spot checks match before go-live, the website subscribe link is changed to GW-CRM, and GW-GIG's fan, gig and venue screens are hidden | CAP-23, D-12 | Given cutover day, then each step is ticked with its evidence before go-live is declared |
-| BR-56 | A go or no-go decision is made 48 hours after go-live, and GW-GIG data is kept unchanged for the rollback window | CAP-23, G-03 | Given go-live, then a written go or no-go exists by hour 48 |
+| BR-55 | On the switch day: both bands stop entering fans and gigs in GW-GIG, a final export is kept as the backup, the import is run and every difference from the plan figures is explained and accepted by Ian (G-18), and the spot checks pass, before go-live, the website subscribe link is changed to GW-CRM, and GW-GIG's fan, gig and venue screens are hidden | CAP-23, D-12 | Given cutover day, then each step is ticked with its evidence before go-live is declared |
+| BR-56 | Ian makes a go or no-go decision 48 hours after go-live, and GW-GIG data is kept unchanged for the rollback window | CAP-23, G-03 | Given go-live, then a written go or no-go signed by Ian exists by hour 48 |
 
 ## 5. Out of scope
 - Songs, setlists and the website: stay in GW-GIG.
@@ -160,6 +165,16 @@ Unknowns and assumptions. Every open gap has an owner and a default assumption.
 | G-13 | Confirm the six-stage pipeline (D-08) replaces the ten stages of Build Plan v2 | Six stages as built | Ian | Open |
 | G-14 | Confirm anonymous UTM links (D-09) replace a unique per-contact tracking URL with opens logged | UTM links as built | Ian | Open |
 | G-15 | What the combined view of both bands (CAP-22) shows | Not built | Ian | Open |
+| G-16 | Values taken from the code that no source states: 10 logins a minute per IP address (BR-05), 12-character password (BR-06), latest 8 on Played and Lost (BR-11), testimonial to-do 2 days out (BR-45), 200 emails a day (BR-30), form fill time 3 seconds to 2 hours (BR-32), sessions last 14 days from last use, fee or budget may be zero (BR-40) | Keep the built values | Ian | Open |
+| G-17 | How a member is removed or a login disabled. `create-user` can only add or update | The operator does it by hand in SQL until an admin screen exists | Ian | Open |
+| G-18 | What "counts match" means for the final cutover export, whose figures will differ from the 5 Nov export | Each difference is explained in the import report and Ian accepts it in writing | Ian | Open |
+| G-19 | Not in any source: an admin can also put confirmed gigs on the calendars of members who share one (as invitations), and the event names the client | Keep, off unless the admin turns it on | Ian | Open |
+| G-20 | Not in any source: the link builder fills the campaign from the gig title and suggests a client surname ("smith-wedding"), which can put a person's name in a link against BR-24 | Treated as a defect: plan step A2 | Ian | Open |
+| G-21 | Not in any source: a read-only member can connect and share their own calendar, against BR-03 | Allowed, since it changes only their own sharing; BR-03 to say so if Ian agrees | Ian | Open |
+| G-22 | Not in any source: calendar set-up is hidden on phones | Computer only | Ian | Open |
+| G-23 | Not in any source: a payment's paid date may be up to 2 days in the future | Keep (allows for time zones and cheques dated ahead) | Ian | Open |
+| G-24 | Not in any source: the import makes a contact from a gig's booking name, email and phone when no contact is linked | Keep | Ian | Open |
+| G-25 | GW-CRM runs as one server process: rate limits, the calendar lock and the Google token cache are held in memory | One process on Railway; recorded in the Tech Spec | Ian | Open |
 
 ## Appendix B — Traceability
 Each capability is implemented in the Tech Spec and shown in the UI Spec. The full mapping to code and tests is in the Tech Spec, Appendix A, and to screens in the UI Spec, Appendix A. Kept honest by `python3 .spec/trace_check.py`.

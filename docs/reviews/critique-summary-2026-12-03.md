@@ -32,3 +32,8 @@ Nothing below has been fixed yet. Constitution 5.2: each major needs a fix or a 
 
 ## C. Spec wording that misdescribes the code (author errors; fix without a business decision)
 Business #6 to #9, #13, #14 · Tech #2 (wording), #3, #6, #11 to #16 · UI #1, #3, #6, #8, #4 (wording) · Plan #1 to #7.
+
+## Resolution, 3 Dec 2026 (DL-014)
+- **C** fixed in Business Spec v0.2, Tech Spec v1.1, UI Spec v1.1 and plan revision b.
+- **A** added to the plan as steps A1 to A8 (A1 = T-16, A2 = T-11, A3 = T-12, A4 = T-13, A5 = UI-OPEN-04 and UI-OPEN-06, A6 = UI-OPEN-05 and UI-OPEN-07, A7 = T-14, A8 = T-10). Not built: the specs are not yet approved.
+- **B** recorded as gaps G-16 to G-25 with defaults (B1 = G-19, B2 = G-20, B3 = G-21, B4 = G-22, B5 = G-23, B6 = G-24, B7 = G-17, B8 = G-18, B9 = G-25, B10 = G-16). Waiting for Ian.

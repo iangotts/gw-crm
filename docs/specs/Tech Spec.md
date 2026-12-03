@@ -1,6 +1,6 @@
-# GW-CRM — Tech Spec v1.0
+# GW-CRM — Tech Spec v1.1
 
-Implements: Business Spec v0.1   ·   Status: Draft   ·   Owner: Ian
+Implements: Business Spec v0.2   ·   Status: Draft   ·   Owner: Ian
 
 GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front end. Row-level security in the database keeps each band's data apart.
 
@@ -9,6 +9,7 @@ GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front e
 |---|---|---|---|
 | 0.x | 10 Nov 2026 | Design document `docs/designs/tech-spec.md`, brought in line with the code after the 10 Nov drift report | None (no IDs then) |
 | 1.0 | 3 Dec 2026 | Moved to `docs/specs/`. Put in the spec template: behaviour by capability, verification strategy, decisions, technical gap register and traceability to the Business Spec. Security section now names every `withSystem` caller (calendar token reads were missing). No behaviour changed | All |
+| 1.1 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/tech-spec-2026-12-03.md`): money section states payments only meet BR-40 today; sent-email lock and payment checks described where they really are; agent access held until G-04; retention and session defaults; one-process limit; BR-11 and CAP-20 traceability corrected; T-11 to T-17 added for defects found; ADR-08 for the Origin check (was T-02); deferred reasons for BR-54 to BR-56 | BR-10, BR-11, BR-24, BR-27, BR-30, BR-31, BR-40, BR-45, BR-54 to BR-56, CAP-20, G-16 to G-25 |
 
 ## 1. Architecture overview
 
@@ -17,7 +18,7 @@ GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front e
 | Database | Postgres 15 or later | Row-level security, composite foreign keys. 15 is the minimum because the schema uses `ON DELETE SET NULL (column)` |
 | API | Node 20 or later (Node 22 in the container), Fastify 5, `pg`, `zod` | Server-side sessions, validation on every body |
 | Web | React 18, Vite, TypeScript | In `web/`, served by the API from `web/dist` |
-| Tests | Vitest | About 185 backend cases in `test/` (need `DATABASE_URL`), about 30 web cases in `web/src/*.test.ts`, and the SQL tenant isolation tests in `db/tests`. No browser tests yet |
+| Tests | Vitest | 186 backend cases in `test/` (need `DATABASE_URL`), 41 web cases in `web/src/*.test.ts`, and the SQL tenant isolation tests in `db/tests`. No browser tests yet |
 | Repo | github.com/iangotts/gw-crm | One migration per change in `db/migrations` |
 
 In production one process serves `/api` and the built web app. Any other GET falls back to `index.html`.
@@ -51,7 +52,7 @@ In production one process serves `/api` and the built web app. Any other GET fal
 
 Dates are handled as plain `YYYY-MM-DD` text.
 
-Money amounts are text matching `^\d{1,8}(\.\d{1,2})?$` and greater than 0, a rule both the server and the web app check. All sums and payment states (Unpaid, Part paid, Paid, Overpaid) are computed in the database in exact decimal by `gig_money`. The web app only formats them.
+Payment amounts are stored as `numeric(10,2)`. The database only checks `amount >= 0` (0004); the rule "matches `^\d{1,8}(\.\d{1,2})?$` and is greater than 0" is checked by the server and mirrored in the web app. The gig fee and budget do not meet BR-40 yet: the server reads them as JavaScript numbers (`src/routes/gigs.ts`, `num`), so they are not held to 2 decimals and pass through floating point (T-11). All sums and payment states (Unpaid, Part paid, Paid, Overpaid) are computed in the database in exact decimal by `gig_money`. The web app only formats them.
 
 ## 3. Behaviour by capability
 
@@ -70,13 +71,13 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP-09 | BR-20, BR-21, BR-44 | Server: `GET /api/followups`. Client: `FollowUps.tsx`, overdue wording in `web/src/activity.ts`. No scheduler or sender exists in the server, which runs only an hourly session purge |
 | CAP-10 | BR-22 | DB: unique (tenant, name) on `template`. Client: `renderTemplate` in `web/src/activity.ts` |
 | CAP-11 | BR-23, BR-24, BR-25, BR-26 | Server: `src/links.ts:tagUrl`, `src/routes/links.ts`. DB: `link_click.origin` |
-| CAP-12 | BR-17, BR-21, BR-27, BR-28, BR-29, BR-30, BR-31 | Server: `src/routes/email.ts`, `src/email.ts`. DB: a sent email's activity row is locked against edits; unique request id |
+| CAP-12 | BR-17, BR-21, BR-27, BR-28, BR-29, BR-30, BR-31 | Server: `src/routes/email.ts`, `src/email.ts`; a sent email's body is locked only by the server's PATCH (`AND delivery IS NULL` in `src/routes/activity.ts`). DB: unique request id |
 | CAP-13 | BR-32, BR-33, BR-34 | DB: SECURITY DEFINER `public_subscribe`, `public_set_subscription` (0009). Server: `src/routes/public.ts`, `src/tokens.ts`, per-route rate limits |
 | CAP-14 | BR-35 | Server: `PUT /api/contacts/:id/subscription` in `src/routes/subscribers.ts` |
 | CAP-15 | BR-36 | Server: `GET /api/export/subscribers` (write guard), `src/csv.ts` |
 | CAP-16 | BR-04, BR-37, BR-38, BR-39 | Server: `src/calendar.ts`, `src/google.ts`, `src/routes/calendar.ts`. DB: `calendar_share`, `gig_calendar_problem` (0011) |
-| CAP-17 | BR-10, BR-40, BR-41, BR-42, BR-43, BR-44 | DB: `gig_money` view, payment checks (0012). Server: `src/routes/payments.ts`. Client: `web/src/money.ts:validAmount` mirrors the server rule |
-| CAP-18 | BR-45 | Server: `askForTestimonial` in `src/routes/gigs.ts` |
+| CAP-17 | BR-10, BR-40, BR-41, BR-42, BR-43, BR-44 | DB: `payment.amount numeric(10,2) CHECK (amount >= 0)` (0004); `gig_money` view (0012). Server: `src/routes/payments.ts` (greater than 0, archived gig refused). Client: `web/src/money.ts:validAmount` mirrors the server rule. Fee and budget: T-11 |
+| CAP-18 | BR-45 | Server: `askForTestimonial` in `src/routes/gigs.ts`. "Once" is found by matching the to-do's text (T-15) |
 | CAP-19 | BR-46, BR-47, BR-48, BR-49, BR-50, BR-51 | Server: `src/import/plan.ts` (pure), `src/import/rules.ts`, `src/import/load.ts` (idempotent), `src/cli/import.ts` (`--dry-run`, `--yes`, `EXPECTED` counts). Repo: `.gitignore` |
 | CAP-20 | BR-01 | Server: `src/routes/venues.ts` (list and add only) |
 | CAP-21 | BR-52, BR-53 | Section "Agent access". BR-53 is not enforced by the API (T-04) |
@@ -99,6 +100,8 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 
 ### Agent access (CAP-21, D-11)
 
+**No agent login is created until G-04 is resolved** (constitution 8.6; creating a login is a gate under 8.10). The steps below are the intended design, not current practice.
+
 Decided 10 Nov 2026: the Band Ops agents log in as a service-account user with a fixed role, not with an API token.
 
 - The service account is an ordinary `app_user`, for example `agent-lead-triage@…`, created with `npm run create-user` and a membership in each band it works for. Its password (12 characters or more) is stored as a Paperclip secret for that agent only.
@@ -107,6 +110,17 @@ Decided 10 Nov 2026: the Band Ops agents log in as a service-account user with a
 - Everything the agent writes is attributed to the service account (`created_by`), so its actions show separately in the activity log.
 - Role: `member` is the narrowest role that can create contacts and gigs. It can also send email (`POST /api/email/send`) and edit any gig. Nothing in the API stops that, so until a narrower role exists, the "nothing sent without approval" rule depends on the agent's own approval gates. `read_only` can't write, and `admin` must not be used.
 - Open: whether to add a dedicated agent role in the database that can create and update contacts, gigs and activity but cannot send email or change payments.
+
+### Retention, sessions and residency
+
+- Sessions last `SESSION_DAYS` (default 14) from last use and are purged hourly.
+- A subscribe form token is valid from 3 seconds to 2 hours after the form loads. Unsubscribe links never expire.
+- Contacts, unsubscribed ones included, are kept until archived; nothing is deleted on a schedule. Unsubscribed contacts are kept so they are never re-added (BR-33).
+- Data lives in the Railway Postgres region chosen at set-up. No residency rule is stated in the Business Spec.
+
+### Limits of one process (G-25)
+
+The login and public-form rate limits, the per-gig calendar sync lock and the Google token cache are held in memory. They hold only while one server process runs. Run one replica on Railway; more than one would weaken BR-05 and could create duplicate calendar events (BR-38).
 
 ## 5. Integrations and third parties
 
@@ -132,10 +146,10 @@ Most routes need a login and an active band, and writes also need a member or ad
 
 ### Email (CAP-12, D-06)
 
-- Sending uses SendGrid when `SENDGRID_API_KEY` is set. Without a key, local work keeps mail in memory and production refuses to send.
+- Sending uses SendGrid when `SENDGRID_API_KEY` is set. Without a key, local work keeps mail in memory and production refuses to send. `EMAIL_PROVIDER=log` still selects the in-memory provider in production and records sends as sent (T-13).
 - A person presses Send every time. The request id makes a send safe to retry, and the provider is called outside any database transaction.
 - Unfilled placeholders, and bounced or suppressed addresses, are refused. An unsubscribed person needs an explicit confirm.
-- At most `EMAIL_DAILY_CAP` messages are sent per band in 24 hours.
+- At most `EMAIL_DAILY_CAP` (default 200) messages are sent per band in 24 hours. The count is read before the insert, so two sends at once can both pass the cap (T-14).
 - Sent emails cannot be edited. Open and click tracking are off.
 
 ### Google Calendar (CAP-16, D-07)
@@ -152,7 +166,7 @@ A tagged link is built on the server from a saved link or a one-off web address.
 - Any utm\_ value already on the address is replaced. Other parameters and the fragment are kept.
 - Values are lower-cased and made link-safe.
 - Source, medium, campaign and content are stored on the link record, and a note with the address is added to the activity log.
-- No contact identifier goes in the address, so a visit shows which link worked, not who clicked.
+- The server adds no contact identifier to the address, so a visit shows which link worked, not who clicked. Campaign and content are free text typed by a person, so BR-24 also depends on what they type; the screen currently pre-fills the campaign from the gig title (T-12, G-20).
 - Clicks are recorded by hand (origin manual) until an analytics tool is chosen.
 
 ## 6. Verification strategy
@@ -179,14 +193,15 @@ Rules that only a screen can show (archive confirm, Do not email chip, read-only
 | ADR-05 | SendGrid for one-to-one email, open and click tracking off | D-06, BR-31 | Gmail API; no sending | |
 | ADR-06 | Google Calendar free/busy plus event write per band | D-07 | Availability table | |
 | ADR-07 | One container serves the API and the built screens, and migrates on start under an advisory lock | D-13 | Separate web host | |
+| ADR-08 | Requests with no `Origin` header pass the origin check, so a server-side agent needs no allowed origin. The check protects browsers only | D-11 | Require an allow-listed origin on every changing request | A non-browser client other than an agent appears, or cookies stop being SameSite=Lax |
 
 ## 8. Technical gap register
 Gaps the Business Spec does not answer, and known shortfalls against it. Default assumption stated for each.
 | ID | Gap | Default assumption | Needs business decision? | Status |
 |---|---|---|---|---|
 | T-01 | No browser tests. The earlier plan named Playwright | Screen-only rules are checked by hand through `spec-verify` | No | Open |
-| T-02 | `POST /api/session/tenant` and every other route trust a request with no `Origin` header. Needed for server-side agents, but it means the origin check protects browsers only | Accepted: cookies are SameSite=Lax and browsers always send `Origin` on a changing request | No | Open |
-| T-03 | The import checks fans kept (1,274), merged groups (27), contacts copied (37), undated gigs (15), venues (129) and logins (15), but not the 82 gigs or 22 memberships in BR-46 | Add both to `src/cli/import.ts:EXPECTED` | No | Open |
+| T-02 | Moved to ADR-08 (requests with no `Origin` header) | See ADR-08 | No | Closed |
+| T-03 | The import checks fans kept (1,274), merged groups (27), contacts copied (37), undated gigs (15), venues (129) and logins (15), but not the 82 gigs or the 22 band memberships in BR-46 | Add both to `src/cli/import.ts:EXPECTED` | No | Open |
 | T-04 | `member` can send email and change payments, so BR-53 is not enforced by the API for an agent | No agent login until G-04 is decided | Yes (G-04) | Open |
 | T-05 | Password reset and inviting users have no screens or routes; `npm run create-user` is the only way | As is until G-11 is decided | Yes (G-11) | Open |
 | T-06 | `contact_role` is filled by the import only. No route adds, edits or removes a role, so BR-16 holds only for imported contacts | Add role editing to the contact drawer and API | No | Open |
@@ -194,6 +209,13 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | T-08 | Combined two-band view: `app.tenant_ids` accepts two ids, but no route or screen uses it | Not built until G-15 is decided | Yes (G-15) | Open |
 | T-09 | No automated backup or restore drill is configured or documented (BR-54) | Use Railway's automated Postgres backups and do one restore into a scratch database before cutover | No | Open |
 | T-10 | The 12-character password minimum is checked only in `create-user`, with no test | Add a test when password reset (T-05) adds a second place passwords are set | No | Open |
+| T-11 | Gig fee and budget are read as JavaScript numbers: no 2-decimal rule, floating point on the way in, and an archived gig's fee can still be changed (BR-40, BR-10) | Fix: validate as text with the money rule and refuse fee changes on archived gigs (plan step A2) | No | Open |
+| T-12 | The link builder pre-fills the campaign from the gig title and its placeholder suggests a client surname (BR-24) | Fix: no pre-fill from the gig title, neutral placeholder (plan step A3), unless G-20 says otherwise | Yes (G-20) | Open |
+| T-13 | `EMAIL_PROVIDER=log` is accepted in production and records sends as sent (BR-31) | Fix: refuse `log` when `NODE_ENV=production` (plan step A4) | No | Open |
+| T-14 | The daily email cap is counted before insert under READ COMMITTED; concurrent sends can exceed it (BR-30) | Fix: take a per-band advisory lock around count and insert (plan step A7) | No | Open |
+| T-15 | The testimonial to-do is found by its text; an edited to-do, or two Played saves at once, can give a second one (BR-45) | Accepted for now: low harm; revisit if duplicates are seen | No | Open |
+| T-16 | Unsubscribe through the link overwrites a bounced or suppressed status, and undo then subscribes the person (BR-33, BR-34) | Fix in a new migration: leave bounced and suppressed unchanged (plan step A1) | No | Open |
+| T-17 | An email row left at `delivery = 'sending'` if the process dies between insert and provider call counts against the cap, and a retry with the same request id returns it, so it is never sent | Accepted for now: the person sees it unsent in the log and can send a new message | No | Open |
 
 ## Appendix A — Traceability
 | ID | Where implemented | Verified by |
@@ -207,8 +229,8 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-07 | `gig` checks (0004); `src/routes/gigs.ts` PATCH | `test/gigs.test.ts` "keeps postponed only on confirmed gigs" |
 | BR-08 | `logStageChange` in `src/routes/gigs.ts` | `test/gigs.test.ts` "moves a gig to a new stage and logs it in the history" |
 | BR-09 | `src/routes/gigs.ts` PATCH | `test/gigs.test.ts` "records a lost reason and clears it…" |
-| BR-10 | `archived_at`; archive confirm in `GigDrawer.tsx`; archived check in `src/routes/payments.ts` | `test/gigs.test.ts` "hides an archived gig"; `test/money.test.ts` "blocks changes to an archived gig"; confirm click: manual (T-01) |
-| BR-11 | `web/src/stages.ts` | `web/src/stages.test.ts` |
+| BR-10 | `archived_at`; archive confirm in `GigDrawer.tsx`; archived check in `src/routes/payments.ts` (not on fee edits, T-11) | `test/gigs.test.ts` "hides an archived gig"; `test/money.test.ts` "blocks changes to an archived gig"; confirm click: manual (T-01) |
+| BR-11 | Order in `web/src/stages.ts`; latest 8 in `web/src/Pipeline.tsx` (`COLLAPSED_COUNT`) | `web/src/stages.test.ts` (order); latest 8: manual (T-01) |
 | BR-12 | `web/src/stages.ts` | `web/src/stages.test.ts` |
 | BR-13 | `gig` lead block (0004); `src/routes/gigs.ts` | `test/gigs.test.ts` "creates a gig with a lead block…", "updates lead fields…" |
 | BR-14 | `gig.band_pitched` | As BR-13 |
@@ -221,10 +243,10 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-21 | No sender or scheduler in `src/server.ts` | Code inspection |
 | BR-22 | `template` unique (0005); `renderTemplate` | `test/contacts.test.ts` "refuses a repeated name"; `web/src/activity.test.ts` "renderTemplate" |
 | BR-23 | `src/links.ts:tagUrl` | `test/links.unit.test.ts` |
-| BR-24 | `src/links.ts:tagUrl` | `test/links.unit.test.ts` "adds the four parameters" |
+| BR-24 | `src/links.ts:tagUrl` adds no contact identifier; campaign text is typed by a person (T-12) | Code inspection; no test asserts the absence of identifiers |
 | BR-25 | `src/routes/links.ts` | `test/links.test.ts` "tags a saved link, stores it, and notes it in the activity log" |
 | BR-26 | `POST /api/links/:id/clicks`, `link_click.origin` | `test/links.test.ts` "records a click by hand and counts it" |
-| BR-27 | `src/routes/email.ts`; sent-email lock in `src/routes/activity.ts` | `test/email.test.ts` "sends from the band address…", "the saved copy of a sent email cannot be edited" |
+| BR-27 | `src/routes/email.ts`; sent-email lock in the server's PATCH in `src/routes/activity.ts` (no database lock) | `test/email.test.ts` "sends from the band address…", "the saved copy of a sent email cannot be edited" |
 | BR-28 | `src/routes/email.ts` | `test/email.test.ts` "refuses a message with an unfilled merge field", "refuses a contact with no email, a bounced address…", "an unsubscribed person is only emailed after an explicit confirm" |
 | BR-29 | Request id in `src/routes/email.ts` | `test/email.test.ts` "the same request never sends twice, even two at once" |
 | BR-30 | `EMAIL_DAILY_CAP` | `test/email.test.ts` "stops a runaway at the daily cap" |
@@ -237,12 +259,12 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-37 | `src/calendar.ts` free/busy | `test/calendar.test.ts` "conflicts" |
 | BR-38 | `src/calendar.ts` event sync | `test/calendar.test.ts` "events follow the gig" |
 | BR-39 | `gig_calendar_problem`; sync outside the save | `test/calendar.test.ts` "a Google failure never blocks the gig…" |
-| BR-40 | `payment` checks, `gig_money` (0012); `web/src/money.ts:validAmount` | `test/money.test.ts` "only accepts dollars and cents above zero" |
+| BR-40 | Payments: `numeric(10,2)` (0004), server rule in `src/routes/payments.ts`, `gig_money` (0012), `web/src/money.ts:validAmount`. Fee and budget: not met (T-11) | `test/money.test.ts` "only accepts dollars and cents above zero" (payments only) |
 | BR-41 | `POST /api/gigs/:id/payments/plan` | `test/money.test.ts` "splits an odd fee so deposit and balance add up exactly" |
 | BR-42 | `gig_money` | `test/money.test.ts` "moves unpaid, part paid, paid, and overpaid…", "shows a gap when payments do not match the fee" |
 | BR-43 | `src/routes/payments.ts` | `test/money.test.ts` "locks a received payment from deletion…", "writes who got paid into the gig notes" |
 | BR-44 | `GET /api/followups` | `test/money.test.ts` "follow-ups list unpaid payments with a due date, and played gigs still owing" |
-| BR-45 | `askForTestimonial` | `test/money.test.ts` "testimonial reminder" |
+| BR-45 | `askForTestimonial` (text match, T-15) | `test/money.test.ts` "testimonial reminder" |
 | BR-46 | `src/import/plan.ts`; `src/cli/import.ts:EXPECTED` | `test/import.test.ts` "what is left out", "merges the same email…", "copies only the RockSolid fans…"; 82 gigs and 22 memberships not checked (T-03) |
 | BR-47 | `src/import/rules.ts`; `import_mapping` seed | `test/import.test.ts` "maps statuses…", "gives a blank status New…" |
 | BR-48 | `src/import/rules.ts` | `test/import.test.ts` "splits fees into number and text…"; `test/import.unit.test.ts` "fees" |
@@ -251,9 +273,9 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-51 | `.gitignore` (`exports/`, `*.csv`, `import-report/`) | Code inspection |
 | BR-52 | `created_by` on contact, gig, activity, links | `test/contacts.test.ts` "logs a call…with the author"; no service account yet |
 | BR-53 | Not enforced (T-04) | None |
-| BR-54 | Not built (T-09) | Plan step |
-| BR-55 | Not built | Plan step (manual check list) |
-| BR-56 | Not built | Plan step (manual check list) |
+| BR-54 | Deferred: nothing is deployed yet (T-09) | Plan step 6 |
+| BR-55 | Deferred: cutover is a one-day manual procedure, not code | Plan step 13 (check list in `docs/reviews/`) |
+| BR-56 | Deferred: a decision by Ian, not code | Plan step 14 (written record in `docs/reviews/`) |
 | CAP-01 | `src/routes/auth.ts` | `test/api.test.ts` "login" |
 | CAP-02 | `src/cli/create-user.ts` | Manual |
 | CAP-03 | Not built (T-05) | |
@@ -273,7 +295,7 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | CAP-17 | `src/routes/payments.ts` | `test/money.test.ts` |
 | CAP-18 | `askForTestimonial` | `test/money.test.ts` "testimonial reminder" |
 | CAP-19 | `src/import/`, `src/cli/import.ts` | `test/import.test.ts`, `test/import.unit.test.ts` |
-| CAP-20 | `src/routes/venues.ts` | None |
+| CAP-20 | `src/routes/venues.ts` | `test/gigs.test.ts` "joins the contact and venue names for the card" (creates a venue with `POST /api/venues`) |
 | CAP-21 | Section "Agent access" | Not built |
 | CAP-22 | Not built (T-08) | |
 | CAP-23 | `Dockerfile`, `railway.json`, `src/cli/migrate.ts` | Not deployed yet |
@@ -305,3 +327,13 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | G-13 | As D-08 | |
 | G-14 | As D-09 | |
 | G-15 | T-08 | |
+| G-16 | Values listed in the Business Spec, as built | |
+| G-17 | `create-user` adds or updates only; removal by SQL | |
+| G-18 | `src/cli/import.ts` prints DIFF lines for the import report | |
+| G-19 | `calendar_settings.add_members` (0011); attendees in `src/calendar.ts` | `test/calendar.test.ts` "can also put the event on sharing members…" |
+| G-20 | T-12 | |
+| G-21 | `PUT /api/calendar/share` uses the tenant guard, not the write guard | |
+| G-22 | `web/src/styles.css` hides the Calendar button on phones | |
+| G-23 | `latestPaidDate` in `src/routes/payments.ts` | `test/money.test.ts` "refuses a paid date well in the future" |
+| G-24 | `src/import/plan.ts` | `test/import.test.ts` "makes a contact from the gig booking details when nobody is linked" |
+| G-25 | Section 4, "Limits of one process" | |

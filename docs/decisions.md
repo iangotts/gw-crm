@@ -120,3 +120,12 @@ DL-001 to DL-010 were written on 3 Dec 2026 from earlier records (Build Plan v2,
 - Alternatives considered: Build the screen in phase 3.
 - Affects IDs: CAP-20, G-06
 - Reverse if: Ian decides venues are needed.
+
+## DL-014 — Outcome of the first spec-critique
+- Date: 3 Dec 2026
+- Status: Accepted
+- Context: Fresh-context reviews of the Business, Tech and UI specs and the plan (`docs/reviews/*-2026-12-03.md`) returned PASS WITH FIXES with no blockers. Ian approved fixing the spec wording errors and adding the defects to the plan.
+- Decision: Wording errors fixed (Business Spec v0.2, Tech Spec v1.1, UI Spec v1.1, plan revision b). Defects found in the code are not fixed in specs: each is a T- or UI-OPEN entry and a plan step A1 to A8, built only after the specs are approved. Behaviour that no source states is recorded as gaps G-16 to G-25 with defaults, for Ian to confirm. The Origin check trade-off is ADR-08.
+- Alternatives considered: Change the specs to match the code (rejected: constitution 7.2, code is lowest in precedence); fix the code now (rejected: specs are not approved and specs change before code).
+- Affects IDs: BR-03, BR-05, BR-10, BR-12, BR-20, BR-24, BR-30, BR-31, BR-32, BR-33, BR-34, BR-38, BR-40, BR-42, BR-43, BR-46, BR-55, BR-56, G-16 to G-25
+- Reverse if: Not applicable.

@@ -1,6 +1,6 @@
-# GW-CRM — UI Spec v1.0
+# GW-CRM — UI Spec v1.1
 
-Implements: Business Spec v0.1   ·   Status: Draft   ·   Owner: Ian
+Implements: Business Spec v0.2   ·   Status: Draft   ·   Owner: Ian
 
 Light pages, a deep indigo header, deep indigo buttons, gold as the main accent and purple for secondary controls. The look follows the ZenAlpha Regal Logic style guide, adjusted for dark buttons.
 
@@ -9,6 +9,7 @@ Light pages, a deep indigo header, deep indigo buttons, gold as the main accent 
 |---|---|---|---|
 | 0.x | 10 Nov 2026 | Design document `docs/designs/ui-spec.md`, brought in line with the code after the 10 Nov drift report | None (no IDs then) |
 | 1.0 | 3 Dec 2026 | Moved to `docs/specs/`. Added the screen inventory, states, open questions and traceability to the Business Spec. No behaviour changed | All CAP and BR shown on screens |
+| 1.1 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/ui-spec-and-plan-2026-12-03.md`): read-only notice is on the Pipeline only; band-calendar settings hidden from non-admins; calendar set-up is computer only; members' calendar option recorded (G-19); Escape list matches the screens; roles are not shown anywhere; composer shows a blocked message, not a chip; Follow-ups wording and known screen defects listed as UI-OPEN-04 to UI-OPEN-07 | BR-03, BR-04, BR-16, BR-17, BR-20, BR-43, G-19, G-21, G-22 |
 
 ## 1. Principles and navigation
 
@@ -19,7 +20,7 @@ Light pages, a deep indigo header, deep indigo buttons, gold as the main accent 
 
 Navigation: the header has five pages (Pipeline, Contacts, Follow-ups, Templates, Links), a band switcher, the Calendar button and Sign out. The page is chosen by the address, for example `#/contacts`. Drawers and dialogs open over a page; Escape closes the top one first. On a phone the pages become a tab bar at the bottom (see Phone layout).
 
-Roles: read-only members see every page, no edit controls, and the notice "read-only access to this band" (BR-03). Admin-only settings show read-only to members (BR-04).
+Roles: read-only members see every page. Edit fields in drawers are shown disabled, and other edit buttons are hidden. The notice "You have read-only access to this band." appears on the Pipeline only (BR-03). Email settings show read-only to members; band-calendar settings are hidden from them (BR-04). A read-only member can still connect and share their own calendar (G-21).
 
 ## 2. Screen inventory
 | Screen | Name | Role | CAP |
@@ -54,7 +55,7 @@ Roles: read-only members see every page, no edit controls, and the notice "read-
 | Loading | "Loading" in place of the list or panel |
 | Empty | A plain sentence that says what to do next, for example "No new leads. Add one with New gig.", "No contacts yet. Add one with New contact.", "No replies owed. Nobody is waiting on you." |
 | Error | The server's message in words, and what to do. A move that the server refuses reverts and says why. "Could not load the list. Try again." in search boxes |
-| Blocked | Read-only: no edit controls and the read-only notice. Email: Send is disabled with the reason (BR-28). Admin settings: shown read-only |
+| Blocked | Read-only: edit fields disabled or hidden; read-only notice on the Pipeline. Email: Send is disabled with the reason (BR-28). Admin settings: email settings read-only, band-calendar settings hidden |
 
 ### Visual language
 
@@ -99,7 +100,7 @@ The style guide's colour table was empty. The palette was later moved to the bra
 - Save sends only the fields that changed.
 - Archive needs a second click to confirm.
 - New gig asks for a name first. Contact and venue are search boxes that can add a new record inline.
-- Escape closes the top sheet first: a dialog, then the drawer under it. It also closes the contact drawer, search boxes, the link builder and the template editor.
+- Escape closes the gig drawer, the contact drawer, New gig, search boxes, the link editor on the Links page and the template editor. A drawer does not close while a centred dialog is open over it. The email composer, Calendar dialog, Email settings, Subscribers and the link builder inside a drawer do not close on Escape, and a gig drawer opened from a contact drawer closes both (UI-OPEN-05).
 
 ### Money in the gig drawer (S-20)
 
@@ -112,8 +113,8 @@ The style guide's colour table was empty. The palette was later moved to the bra
 
 ### Calendar (S-18, S-19)
 
-- The Calendar button in the header opens a dialog. Each person connects their Google Calendar and chooses which calendar each band may check for conflicts, or Not shared.
-- An admin also chooses where confirmed gigs are added and the time zone for gig times.
+- The Calendar button in the header opens a dialog. It is hidden on phones: calendar set-up is done on a computer (G-22). Each person connects their Google Calendar and chooses which calendar each band may check for conflicts, or Not shared.
+- An admin also chooses where confirmed gigs are added, the time zone for gig times, and whether to also put each event on the calendars of members who share one, as an invitation (G-19). Non-admins do not see these settings.
 - In the gig drawer, the Calendar panel shows who is busy on the gig's date. It shows only busy times, never event names. With no date it says to add one.
 - A sync problem shows on the gig with a Try again button. If Google isn't set up on the server, the dialog says the calendar link is not turned on.
 
@@ -147,7 +148,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 - **Contacts:** one row per person with email, phone, tags, open gigs and when they were last contacted. Tag chips filter the list. Tags show as words ("Event organizer"), though they are stored as typed. A person whose email is unsubscribed, bounced or suppressed shows a red Do not email chip.
 - **Contact drawer:** quick call and email links, their gigs, then Activity, Links and Details, in that order, because the log is what people come back to.
 - **Activity log:** choose Call, Voicemail, Text, Email, Note or To do, write what happened, and log it. Email and text can start from a template. A to-do has a due date and a checkbox.
-- **Follow-ups:** three lists. Replies owed. To follow up (to-dos and gigs to chase). Payments (unpaid payments with a due date, and played gigs that still owe money). Overdue rows have a red edge and say "Overdue by 3 days", or "Overdue since Oct 2024" after a month. Each row has one button: Replied, Done or Marked paid.
+- **Follow-ups:** three lists. Replies owed. To follow up (to-dos and gigs to chase). Payments (unpaid payments with a due date, and played gigs that still owe money). Overdue rows have a red edge. To-dos say "Overdue by 3 days", or "Overdue since Oct 2024" after a month; replies owed and payments currently show "Overdue, <date>" instead (UI-OPEN-04). Each row has one button: Replied, Done or Mark paid. Mark paid here records today as the date received (UI-OPEN-06); the Money panel asks for the date.
 - **Templates:** cards with Copy and Edit. Placeholders {first\_name}, {name}, {band} and {gig} fill in when used.
 - **Links:** the band's shareable pages, each with how often it was sent and clicked. In a contact or gig, the link builder shows the tagged address as you type, then creates and copies it.
 - **Plain-language rule for links:** the screen says the address names the band, how it was sent and the campaign, not the person.
@@ -169,9 +170,13 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 ## 5. Open UI questions
 | ID | Question | Default | Status |
 |---|---|---|---|
-| UI-OPEN-01 | Contact roles (booking manager, organizer, and so on) show on imported contacts but cannot be added or changed on screen (Tech Spec T-06). Where in the contact drawer should they be edited? | Details section of the contact drawer | Open |
+| UI-OPEN-01 | Contact roles (booking manager, organizer, and so on) are stored for imported contacts but are not shown on any screen and cannot be added or changed (Tech Spec T-06). Where should they be shown and edited? | Details section of the contact drawer | Open |
 | UI-OPEN-02 | Password reset and invite screens (CAP-02, CAP-03) wait for G-11 | Login keeps the "Ask your band's admin" line | Open |
 | UI-OPEN-03 | The stage colours were first chosen as guesses and shipped unchanged. Confirm them | Keep as shipped | Open |
+| UI-OPEN-04 | Replies owed and payments show "Overdue, <date>" rather than how long overdue, against BR-20 | Fix: use the same wording as to-dos (plan step A5) | Open |
+| UI-OPEN-05 | Escape does not close the email composer, Calendar dialog, Email settings, Subscribers or the drawer's link builder, and closes two drawers at once when a gig drawer is opened from a contact | Fix: one top-sheet-first Escape rule (plan step A6) | Open |
+| UI-OPEN-06 | Mark paid on Follow-ups records today without asking for the date received (BR-43) | Fix: ask for the date, today pre-filled (plan step A5) | Open |
+| UI-OPEN-07 | The archived-gig money message says "Restore it to change payments", but no screen restores an archived gig | Fix: add a way to restore an archived gig, or reword the message; Ian chooses (plan step A6) | Open |
 
 ## Appendix A — Traceability
 | CAP / BR | Screens | UI effect |
@@ -200,7 +205,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | CAP-22 | None | Not built |
 | CAP-23 | None | Operations only |
 | BR-03 | All | No edit controls, read-only notice |
-| BR-04 | S-14, S-18 | Settings read-only for non-admins |
+| BR-04 | S-14, S-18 | Email settings read-only for non-admins; band-calendar settings hidden from them |
 | BR-05 | S-01 | One message for every failed login |
 | BR-07 | S-03, S-04 | Postponed checkbox only on Confirmed |
 | BR-08 | S-08 | Stage moves appear in the gig's log |
@@ -211,11 +216,11 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-13 | S-04, S-05 | Lead details section |
 | BR-14 | S-04 | Band pitched field |
 | BR-15 | S-06, S-07 | "A contact with that email already exists in this band." |
-| BR-16 | S-06, S-07 | Tags as words; roles shown (editing: UI-OPEN-01) |
-| BR-17 | S-06, S-13 | Red Do not email chip |
+| BR-16 | S-06, S-07 | Tags as words; roles not shown yet (UI-OPEN-01) |
+| BR-17 | S-06, S-13 | Red Do not email chip on Contacts; the composer shows "This address bounced or is blocked" and a confirm checkbox for unsubscribed |
 | BR-18 | S-08 | Due date only on To do |
 | BR-19 | S-07 | Gig notes appear on the contact log |
-| BR-20 | S-09 | Overdue red edge and wording |
+| BR-20 | S-09 | Overdue red edge and wording (date-only rows: UI-OPEN-04) |
 | BR-21 | S-09, S-13 | Rows are reminders; only Send sends |
 | BR-22 | S-10, S-13 | Placeholders listed; unfilled ones block Send |
 | BR-23 | S-12 | Builder refuses non-web addresses |
@@ -238,7 +243,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-40 | S-20 | Amount field checks, whole dollars shown without cents |
 | BR-41 | S-20 | Plan deposit and balance |
 | BR-42 | S-20, S-03 | Status and payment chip on cards |
-| BR-43 | S-20 | Mark paid with date; delete blocked on received |
+| BR-43 | S-20, S-09 | Mark paid with date in the Money panel; Follow-ups records today (UI-OPEN-06); delete blocked on received |
 | BR-44 | S-09 | Payments list |
 | BR-45 | S-09 | Testimonial to-do |
 | BR-01 | All | Only the chosen band's data is ever shown |
