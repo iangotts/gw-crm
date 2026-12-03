@@ -1,6 +1,6 @@
-# GW-CRM — Tech Spec v1.3
+# GW-CRM — Tech Spec v1.4
 
-Implements: Business Spec v0.4   ·   Status: Draft   ·   Owner: Ian
+Implements: Business Spec v0.5   ·   Status: Draft   ·   Owner: Ian
 
 GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front end. Row-level security in the database keeps each band's data apart.
 
@@ -12,6 +12,7 @@ GW-CRM is a Node and TypeScript API over Postgres, with a React and Vite front e
 | 1.1 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/tech-spec-2026-12-03.md`): money section states payments only meet BR-40 today; sent-email lock and payment checks described where they really are; agent access held until G-04; retention and session defaults; one-process limit; BR-11 and CAP-20 traceability corrected; T-11 to T-17 added for defects found; ADR-08 for the Origin check (was T-02); deferred reasons for BR-54 to BR-56 | BR-10, BR-11, BR-24, BR-27, BR-30, BR-31, BR-40, BR-45, BR-54 to BR-56, CAP-20, G-16 to G-25 |
 | 1.2 | 3 Dec 2026 | Follows Business Spec v0.3: agent role design (BR-59); password reset and Users page (BR-57, BR-58); per-contact tracking design (ADR-09, T-20); client name out of calendar events (T-18); paid-date limit removed (T-19) | CAP-02, CAP-03, CAP-11, CAP-21, BR-24, BR-26, BR-38, BR-43, BR-53, BR-57, BR-58, BR-59, D-09, D-11, G-26 to G-30 |
 | 1.3 | 3 Dec 2026 | Fixes from the second spec-critique (`docs/reviews/tech-spec-v1.2-2026-12-03.md`) and Business Spec v0.4: proxy trust stated (T-22); archived contacts and consent (T-21); retention covers opens, sent emails and erasure (G-31); agent edits attributed with `updated_by`; planned routes and data for Users, password reset, agent role and tracking links; event title rule; members' calendars (BR-61); deposit rules; new T-21 to T-27; traceability for BR-60 to BR-62 | CAP-01, CAP-02, CAP-03, CAP-07, CAP-11, CAP-13, CAP-15, CAP-16, CAP-17, CAP-21, BR-03, BR-05, BR-15, BR-25, BR-26, BR-33, BR-36, BR-38, BR-41, BR-52, BR-58, BR-59, BR-60, BR-61, BR-62, G-30, G-31, G-32, T-18, T-21 to T-27 |
+| 1.4 | 3 Dec 2026 | Fixes from the third spec-critique (`docs/reviews/tech-spec-v1.3-2026-12-03.md`) and Business Spec v0.5: planned SECURITY DEFINER functions for logins, reset and tracking (T-28); agent role refused by the server and a membership trigger; per-band suspension held in `visible_tenants()`; opted-out addresses checked across archived contacts for form, consent, export and send (T-21 widened); agent writes narrowed and attributed; reset rate limits, system sender and session end; event title band and event type; CAP-13 row corrected; zero deposit refused (T-29) | CAP-01, CAP-02, CAP-03, CAP-09, CAP-12, CAP-13, CAP-14, CAP-15, CAP-17, CAP-18, CAP-21, BR-02, BR-20, BR-28, BR-35, BR-36, BR-38, BR-41, BR-45, BR-57, BR-58, BR-59, BR-61, BR-62, G-32, T-21, T-28, T-29 |
 
 ## 1. Architecture overview
 
@@ -63,7 +64,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP | Rules | Enforced where |
 |---|---|---|
 | CAP-01 | BR-01, BR-02, BR-05, BR-06, BR-60 | DB: row-level security on every tenant table, `visible_tenants()`, `auth_lookup(email)` (0001, 0002, 0007). Server: `src/auth.ts:authenticate` re-reads the role and `app_user.is_active` per request; `src/sessions.ts` (14-day sliding expiry, hourly purge); `src/db.ts:withTenant`; login rate limit in `src/app.ts`, keyed on `req.ip`, which depends on `trustProxy` (T-22); dummy hash for unknown users in `src/passwords.ts`; 12-character minimum in `src/cli/create-user.ts` |
-| CAP-02 | BR-02, BR-04, BR-06, BR-58 | DB: only `is_admin()` can write `membership`. Server: `src/cli/create-user.ts` today. Planned (step 7, T-05): `membership.suspended_at`, the Users routes in section 5, and a last-admin check in the server and as a trigger on `membership` |
+| CAP-02 | BR-02, BR-04, BR-06, BR-58 | DB: only `is_admin()` can write `membership`. Server: `src/cli/create-user.ts` today. Planned (step 7, T-05, T-28): `membership.suspended_at`, checked in `visible_tenants()` so the database holds suspension; the Users routes in section 5; a trigger on `membership` that refuses the `agent` role unless the owner connection sets it and refuses to suspend or demote the band's last admin; the server refuses role `agent` on add and role change, and an admin's own suspension |
 | CAP-03 | BR-06, BR-57 | Not built (T-05). Planned (step 7): `password_reset` table and the reset routes in section 5 |
 | CAP-04 | BR-13, BR-14 | DB: lead block columns and checks on `gig` (0004). Server: `src/routes/gigs.ts` zod schema |
 | CAP-05 | BR-03, BR-07, BR-08, BR-09, BR-10, BR-11, BR-12 | DB: stage and postponed checks on `gig`. Server: `src/routes/gigs.ts` PATCH (clears postponed and lost reason, logs stage change). Client: order and card flags in `web/src/stages.ts`; archive confirm in `GigDrawer.tsx` |
@@ -74,7 +75,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 | CAP-10 | BR-22 | DB: unique (tenant, name) on `template`. Client: `renderTemplate` in `web/src/activity.ts` |
 | CAP-11 | BR-23, BR-24, BR-25, BR-26 | Server: `src/links.ts:tagUrl`, `src/routes/links.ts`. DB: `link_click.origin`. A link with no contact is still accepted today (T-26). Per-contact tokens and `/l/<token>`: not built (T-20) |
 | CAP-12 | BR-17, BR-21, BR-27, BR-28, BR-29, BR-30, BR-31 | Server: `src/routes/email.ts`, `src/email.ts`; a sent email's body is locked only by the server's PATCH (`AND delivery IS NULL` in `src/routes/activity.ts`). DB: unique request id |
-| CAP-13 | BR-32, BR-33, BR-34 | DB: SECURITY DEFINER `public_subscribe`, `public_set_subscription` (0009); both look only at contacts not archived (T-21). Server: `src/routes/public.ts`, `src/tokens.ts`, per-route rate limits (5 sign-ups and 60 other requests a minute per IP, `src/app.ts`) |
+| CAP-13 | BR-32, BR-33, BR-34 | DB: SECURITY DEFINER `public_subscribe`, `public_set_subscription` (0009). `public_subscribe` (and the `contact_email_key` index) look only at contacts not archived (T-21); `public_set_subscription` works on any contact id, as BR-34 needs. Server: `src/routes/public.ts`, `src/tokens.ts`, per-route rate limits (5 sign-ups and 60 other requests a minute per IP, `src/app.ts`) |
 | CAP-14 | BR-35 | Server: `PUT /api/contacts/:id/subscription` in `src/routes/subscribers.ts` |
 | CAP-15 | BR-36 | Server: `GET /api/export/subscribers` (write guard), `src/csv.ts`. The route still accepts a `status` filter, so it can export unsubscribed, bounced or blocked people (T-24) |
 | CAP-16 | BR-04, BR-37, BR-38, BR-39, BR-61 | Server: `src/calendar.ts`, `src/google.ts` (`sendUpdates=none`, so members added as guests get no email), `src/routes/calendar.ts`. DB: `calendar_share`, `calendar_settings.add_members`, `gig_calendar_problem` (0011) |
@@ -93,7 +94,7 @@ Where each rule is enforced. "DB" means a constraint, a row-level security polic
 - Per transaction the API sets `app.user_id`, `app.tenant_ids` and `app.role`. Helper functions `writes_allowed()` and `is_admin()` enforce roles. Read-only members cannot write even if the API has a bug.
 - Superusers bypass row-level security, so the app never runs requests as one. Only sessions, migrations, the seed, the import and `create-user` use the owner connection (`withSystem`), plus `src/calendar.ts` to read and mark a person's encrypted Google refresh token, which `crm_app` cannot read (DL-012).
 - Login goes through the SECURITY DEFINER function `auth_lookup(email)`.
-- Public pages go through four more SECURITY DEFINER functions: `public_tenant`, `public_subscribe`, `public_contact_info` and `public_set_subscription`. They are the only way a request with no login touches tenant data.
+- Public pages go through four more SECURITY DEFINER functions: `public_tenant`, `public_subscribe`, `public_contact_info` and `public_set_subscription`. Today they are the only way a request with no login touches tenant data. Planned additions (T-28), each narrow, owned by the owner role and callable by `crm_app`: `link_open(token)` for tracking (step 15); `reset_request(email)`, `reset_lookup(token_hash)` and `reset_set_password(token_hash, hash)` for password reset; `admin_add_login(tenant, email, name, role)` for the Users page, which refuses role `agent` and checks the caller is an admin of that band. `withSystem` stays limited to the callers in constitution 8.2.
 - Passwords use scrypt. Sessions are stored server-side as a SHA-256 token hash and sent in a SameSite=Lax, HttpOnly cookie. The role is read again on every request.
 - Non-GET requests are checked against allowed origins. Login is limited to 10 tries a minute per IP address, and the public forms to 5 sign-ups and 60 other requests a minute. The IP address is `req.ip`. Fastify runs with `trustProxy: true`, which takes the left-most `X-Forwarded-For` value, so a caller can choose it and reset the limits (T-22). The fix trusts only Railway's one proxy hop.
 - The subscribe form and unsubscribe links are signed with HMAC using `FORM_SECRET`. Unsubscribe links never expire. A form token is refused if it is under 3 seconds or over 2 hours old.
@@ -109,9 +110,9 @@ Decided 10 Nov 2026: the Band Ops agents log in as a service-account user with a
 - The service account is an ordinary `app_user`, for example `agent-lead-triage@…`, created with `npm run create-user` and a membership in each band it works for. Its password (12 characters or more) is stored as a Paperclip secret for that agent only.
 - The agent calls `POST /api/login`, keeps the `gwcrm_session` cookie, and calls `POST /api/session/tenant` to pick the band. When a call returns 401 because the session ended, it logs in again.
 - Requests with no `Origin` header pass the origin check, so a server-side agent needs no entry in `ALLOWED_ORIGINS`.
-- Everything the agent writes is attributed to the service account: `created_by` on new rows, and a new `updated_by` column on `contact` and `gig`, set by the server on every change, so edits by the agent are attributed too (BR-59).
-- The Operator creates the agent login (`create-user` with role `agent`, a gated action); the Users page never offers the agent role (BR-58).
-- Role: a new membership role `agent`. In the database, `writes_allowed()` is true for it; the email send, test-send and export routes and every payment route, plus changes to `fee_quoted`, `fee_note` and `budget`, refuse it in the server and, for payments, in row-level security. Extra rights for a named agent (G-26) are added to the role only after a spec change. `member` must not be used for an agent: it can send email.
+- Everything the agent writes is attributed to the service account: `created_by` on new rows, and a new `updated_by` column on `contact`, `gig` and `activity`, set by the server on every change, so edits by the agent are attributed too (BR-59). The agent cannot write any other table, so nothing it changes goes unattributed.
+- The Operator creates the agent login (`create-user` with role `agent`, a gated action); the Users page never offers the agent role, the server refuses it, and the `membership` trigger refuses it unless the owner connection sets it (BR-58). An admin can suspend and restore an agent.
+- Role: a new membership role `agent`. In the database, `writes_allowed()` is true for it; the email send, test-send and export routes and every payment route, plus changes to `fee_quoted`, `fee_note`, `budget` and `archived_at`, the subscription route, templates and link targets, refuse it in the server and, for payments, templates, link targets and `subscription`, in row-level security. Extra rights for a named agent (G-26) are added to the role only after a spec change. `member` must not be used for an agent: it can send email.
 
 ### Retention, sessions and residency
 
@@ -146,8 +147,8 @@ Most routes need a login and an active band, and writes also need a member or ad
 | Templates | GET and POST /api/templates, PATCH /api/templates/:id |
 | Links | GET and POST /api/link-targets, PATCH /api/link-targets/:id, GET and POST /api/links, POST /api/links/:id/clicks |
 | Venues | GET and POST /api/venues |
-| Users (planned, step 7; admin only) | GET and POST /api/users, PATCH /api/users/:id (role, suspend, restore), POST /api/users/:id/reset |
-| Password reset (planned, step 7; no login) | POST /api/password/forgot, POST /api/password/reset. A reset token is 128 random bits, stored as a SHA-256 hash in `password_reset` with its expiry and use time |
+| Users (planned, step 7; admin only) | GET and POST /api/users, PATCH /api/users/:id (role, suspend, restore; never name), POST /api/users/:id/reset (refused for someone suspended in the band). Adding an email that has a login in the other band adds a membership to that login |
+| Password reset (planned, step 7; no login) | POST /api/password/forgot, POST /api/password/reset. A reset token is 128 random bits, stored as a SHA-256 hash in `password_reset` with its expiry and use time. Both routes are limited to 5 requests a minute per IP, and at most 3 reset emails an hour go to one login. A successful reset deletes the person's other `session` rows (G-27 default). Reset emails use the system sender `SYSTEM_FROM_EMAIL` and are not counted in any band's `EMAIL_DAILY_CAP` |
 | Tracking (planned, step 15; no login) | GET /l/:token |
 | Public (no login) | GET /api/public/band/:slug, POST /api/public/band/:slug/subscribe, GET and POST /api/public/unsubscribe/:token, POST /api/public/resubscribe/:token |
 
@@ -162,8 +163,8 @@ Most routes need a login and an active band, and writes also need a member or ad
 ### Google Calendar (CAP-16, D-07)
 
 - Each person connects their own calendar and chooses which of their calendars each band may check. The band sees only busy times.
-- A gig that is Confirmed (and not postponed) or Played, not archived, and dated has an event in the band's chosen calendar. The event is updated when the gig changes and removed otherwise. Fees, notes and the client's name never go in it. Its title will be `<band>: <event type> at <venue>` (or the band and event type when there is no venue), never the gig title; today the title is the gig title and the description names the contact (T-18).
-- When the admin turns on `add_members`, members who share a calendar are added to the event as guests. Events are written with `sendUpdates=none`, so no invitation email is sent (BR-61).
+- A gig that is Confirmed (and not postponed) or Played, not archived, and dated has an event in the band's chosen calendar. The event is updated when the gig changes and removed otherwise. Fees, notes and the client's name never go in it. Its title will be `<band>: <event type>` (`<band>: Gig` when there is no event type), never the gig title or the venue; the venue stays in the event's location; today the title is the gig title and the description names the contact (T-18).
+- When the admin turns on `add_members`, members who share a calendar, read-only members included, are added to the event as guests. Events are written with `sendUpdates=none`, so no invitation email is sent (BR-61).
 - Sync runs one gig at a time, skips unchanged events, and never fails a gig save. A problem is stored in `gig_calendar_problem` and shown on the gig.
 
 ### Tracking links (CAP-11, D-09)
@@ -239,13 +240,15 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | T-18 | The calendar event description says "Contact: <client name>" (`desiredEvent` in `src/calendar.ts`), and the title is the gig title, which may name the client; both against BR-38 | Fix: remove the contact line and build the title from band, event type and venue (plan step A9) | No (answered, G-30) | Open |
 | T-19 | A payment's paid date is refused more than 2 days ahead (`latestPaidDate` in `src/routes/payments.ts`), against BR-43 | Fix: remove the limit; keep the import rule that imported payments are never future-dated (plan step A10) | No | Open |
 | T-20 | Per-contact tracking (D-09, BR-24, BR-26) is not built: needs a token column, the public `/l/<token>` route, a SECURITY DEFINER function and a new `link_click` origin | Build in plan step 15 (migration) | No | Open |
-| T-21 | `contact_email_key` and `public_subscribe` skip archived contacts, so after an unsubscribed or bounced contact is archived, the form creates a new subscribed contact for that address (BR-33) | Fix in a new migration: `public_subscribe` checks every contact with that email, archived included, and subscribes nobody if any is unsubscribed, bounced or suppressed (plan step A12) | No (G-32 asks about uniqueness) | Open |
+| T-21 | `contact_email_key` and `public_subscribe` skip archived contacts, and the send, consent and export checks look only at the contact's own status. So once an unsubscribed, bounced or suppressed contact is archived, the form creates a new subscribed contact for that address, and a new contact with that address can be set to subscribed, exported and emailed (BR-28, BR-33, BR-35, BR-36, BR-62) | Fix: a function `address_opt_out(tenant, email)` (strongest status among every contact with that email, archived included), used by `public_subscribe` in a new migration and by the send, consent and export checks (plan step A12) | No (answered, G-32) | Open |
 | T-22 | `trustProxy: true` in `src/app.ts` lets a caller set `req.ip` through `X-Forwarded-For` and reset the login and form rate limits (BR-05, BR-32) | Fix: trust one hop (`trustProxy: 1`) and test that a forged header does not reset the limit (plan step A13) | No | Open |
 | T-23 | Payment add, edit and delete read `archived_at` without locking the gig, so a payment change racing an archive can slip through (BR-10) | Fix: `SELECT … FOR UPDATE` on the gig in `liveGig` (plan step A2) | No | Open |
 | T-24 | `GET /api/export/subscribers` and the screen accept a `status` of unsubscribed, bounced or suppressed, against BR-36 | Fix: remove the filter; the export is subscribed only (plan step A11) | No | Open |
 | T-25 | `is_local` is never written by the contact routes and not shown on any screen, though the export filters on it (CAP-07) | Fix: accept `is_local` in the contact PATCH and show it in the drawer (plan step A15) | No | Open |
 | T-26 | A link built for a gig with no contact is accepted with no contact (`src/routes/links.ts`), against BR-25 | Fix: refuse it (plan step A3) | No | Open |
 | T-27 | No test for the read-only calendar exception (a connected read-only member shares and gets 200, BR-03) or for read-only refusal on `POST /api/venues` | Add both tests (plan step A8) | No | Open |
+| T-28 | The Users page and password reset need to create logins, find a person by email and set another person's password, which `crm_app` cannot do (0007) and constitution 8.2 does not allow through `withSystem` | Design: the narrow SECURITY DEFINER functions listed in section 4, each with its own SQL test (plan step 7); `link_open` likewise (step 15) | No | Open |
+| T-29 | Planning a deposit does not refuse a deposit or balance that rounds to 0.00 (for example 0.01 at 1%), against BR-41 | Fix: refuse it in `POST /api/gigs/:id/payments/plan` (plan step A2) | No | Open |
 
 ## Appendix A — Traceability
 | ID | Where implemented | Verified by |
@@ -277,24 +280,24 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | BR-25 | `src/routes/links.ts`; no-contact refusal not built (T-26) | `test/links.test.ts` "tags a saved link, stores it, and notes it in the activity log"; refusal: plan step A3 |
 | BR-26 | Not built (T-20). As built: clicks recorded by hand, `POST /api/links/:id/clicks` | `test/links.test.ts` "records a click by hand and counts it" (old behaviour) |
 | BR-27 | `src/routes/email.ts`; sent-email lock in the server's PATCH in `src/routes/activity.ts` (no database lock) | `test/email.test.ts` "sends from the band address…", "the saved copy of a sent email cannot be edited" |
-| BR-28 | `src/routes/email.ts` | `test/email.test.ts` "refuses a message with an unfilled merge field", "refuses a contact with no email, a bounced address…", "an unsubscribed person is only emailed after an explicit confirm" |
+| BR-28 | `src/routes/email.ts` | `test/email.test.ts` "refuses a message with an unfilled merge field", "refuses a contact with no email, a bounced address…", "an unsubscribed person is only emailed after an explicit confirm"; opt-out through an archived contact: not built (T-21, plan step A12) |
 | BR-29 | Request id in `src/routes/email.ts` | `test/email.test.ts` "the same request never sends twice, even two at once" |
 | BR-30 | `EMAIL_DAILY_CAP` | `test/email.test.ts` "stops a runaway at the daily cap" |
 | BR-31 | `email_settings`; `src/email.ts:sendGridProvider` | `test/email.test.ts` "sending is refused until the band has set who mail comes from", "SendGrid adapter…tracking off", "refuses when no provider is configured" |
 | BR-32 | `src/routes/public.ts`, `src/tokens.ts` | `test/subscribe.test.ts` "needs consent, a valid token, and drops robots quietly"; `test/tokens.unit.test.ts` "form token" |
 | BR-33 | `public_subscribe` (0009); archived contacts not checked (T-21) | `test/subscribe.test.ts` "answers the same whether or not…", "never puts back someone who unsubscribed"; archived case: plan step A12 |
 | BR-34 | `src/tokens.ts`, `public_set_subscription` | `test/subscribe.test.ts` "the unsubscribe link"; `test/tokens.unit.test.ts` "unsubscribe token" |
-| BR-35 | `src/routes/subscribers.ts` | `test/subscribe.test.ts` "needs an email, and a note of where they agreed" |
-| BR-36 | `GET /api/export/subscribers`; `status` filter still accepted (T-24) | `test/subscribe.test.ts` "the subscriber export"; status refusal: plan step A11 |
+| BR-35 | `src/routes/subscribers.ts` | `test/subscribe.test.ts` "needs an email, and a note of where they agreed"; opt-out through another contact: not built (T-21, plan step A12) |
+| BR-36 | `GET /api/export/subscribers`; `status` filter still accepted (T-24); opted-out addresses through archived contacts not checked (T-21) | `test/subscribe.test.ts` "the subscriber export"; status refusal: plan step A11 |
 | BR-37 | `src/calendar.ts` free/busy | `test/calendar.test.ts` "conflicts" |
 | BR-38 | `src/calendar.ts` event sync; client name in the description and gig title as event title (T-18) | `test/calendar.test.ts` "events follow the gig"; no-client-name test: plan step A9 |
 | BR-39 | `gig_calendar_problem`; sync outside the save | `test/calendar.test.ts` "a Google failure never blocks the gig…" |
 | BR-40 | Payments: `numeric(10,2)` (0004), server rule in `src/routes/payments.ts`, `gig_money` (0012), `web/src/money.ts:validAmount`. Fee and budget: not met (T-11) | `test/money.test.ts` "only accepts dollars and cents above zero" (payments only) |
-| BR-41 | `POST /api/gigs/:id/payments/plan` | `test/money.test.ts` "splits an odd fee so deposit and balance add up exactly", "refuses without a fee, or when payments already exist", "rejects a deposit percent outside 1 to 99" |
+| BR-41 | `POST /api/gigs/:id/payments/plan` | `test/money.test.ts` "splits an odd fee so deposit and balance add up exactly", "refuses without a fee, or when payments already exist", "rejects a deposit percent outside 1 to 99"; zero deposit or balance: not built (T-29, plan step A2) |
 | BR-42 | `gig_money` | `test/money.test.ts` "moves unpaid, part paid, paid, and overpaid…", "shows a gap when payments do not match the fee" |
 | BR-43 | `src/routes/payments.ts`; paid date limited to 2 days ahead (T-19) | `test/money.test.ts` "locks a received payment from deletion…", "writes who got paid into the gig notes" |
 | BR-44 | `GET /api/followups` | `test/money.test.ts` "follow-ups list unpaid payments with a due date, and played gigs still owing" |
-| BR-45 | `askForTestimonial` (text match, T-15) | `test/money.test.ts` "testimonial reminder" |
+| BR-45 | `askForTestimonial` (text match, T-15; joins the contact, so a gig with no contact gets none until one is added) | `test/money.test.ts` "testimonial reminder" |
 | BR-46 | `src/import/plan.ts`; `src/cli/import.ts:EXPECTED` | `test/import.test.ts` "what is left out", "merges the same email…", "copies only the RockSolid fans…"; 82 gigs and 22 memberships not checked (T-03) |
 | BR-47 | `src/import/rules.ts`; `import_mapping` seed | `test/import.test.ts` "maps statuses…", "gives a blank status New…" |
 | BR-48 | `src/import/rules.ts` | `test/import.test.ts` "splits fees into number and text…"; `test/import.unit.test.ts` "fees" |
@@ -379,4 +382,4 @@ Gaps the Business Spec does not answer, and known shortfalls against it. Default
 | G-29 | Not built (T-05) | |
 | G-30 | Closed: title rule in BR-38; fix in T-18 | |
 | G-31 | Section 4 retention: Operator erases in the database | |
-| G-32 | `contact_email_key` partial index (0003); T-21 | |
+| G-32 | Closed: `contact_email_key` stays partial (0003); opt-out by address in T-21 | |

@@ -192,3 +192,25 @@ DL-001 to DL-010 were written on 3 Dec 2026 from earlier records (Build Plan v2,
 - Alternatives considered: Fix the code now (rejected: specs are not approved, and specs change before code).
 - Affects IDs: CAP-16, CAP-19, CAP-23, BR-05, BR-15, BR-24, BR-25, BR-26, BR-33, BR-36, BR-38, BR-41, BR-49, BR-57, BR-58, BR-59, BR-60, BR-61, BR-62, G-30, G-31, G-32, T-21 to T-27, UI-OPEN-08 to UI-OPEN-11
 - Reverse if: Not applicable.
+
+## DL-022 — Outcome of the third spec-critique; proposed defaults accepted
+- Date: 3 Dec 2026 (Ian: "defaults accepted")
+- Status: Accepted
+- Context: The third review (`docs/reviews/critique-summary-2026-12-03c.md`) of Business Spec v0.4, Tech Spec v1.3, UI Spec v1.3 and plan revision d passed with fixes: no blockers, no new code defects, four majors in the author's wording or design, and ten questions with proposed defaults.
+- Decision: Defaults accepted:
+  - go live before contact roles (step 4) and per-contact tracking (step 15);
+  - the event title is the band and event type, with the venue in the event location only;
+  - the agent cannot change consent, archive contacts or gigs, or change templates or saved links until G-26 names them;
+  - reset emails come from one system sender set by the Operator, outside any band's daily cap;
+  - an admin can suspend and restore an agent;
+  - an admin cannot rename people, and adding an email from the other band links that login;
+  - Send reset is hidden on a suspended row;
+  - a gig Played before it had a contact gets its testimonial to-do when it is next marked Played;
+  - read-only members who share a calendar get gigs on it;
+  - a Confirmed gig with a reply-by date counts as a reply owed;
+  - G-32 closed: an archived contact's opt-out counts for its address everywhere.
+  
+  Wording fixed in Business Spec v0.5, Tech Spec v1.4, UI Spec v1.4 and plan revision e. Two design gaps are recorded for planned steps: T-28 (database functions for logins and reset) and T-29 (zero deposit).
+- Alternatives considered: Not applicable.
+- Affects IDs: CAP-21, BR-02, BR-05, BR-15, BR-20, BR-28, BR-33, BR-35, BR-36, BR-38, BR-41, BR-45, BR-57, BR-58, BR-59, BR-61, BR-62, G-10, G-32, T-21, T-28, T-29
+- Reverse if: Not applicable.

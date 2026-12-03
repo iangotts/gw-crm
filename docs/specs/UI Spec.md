@@ -1,6 +1,6 @@
-# GW-CRM — UI Spec v1.3
+# GW-CRM — UI Spec v1.4
 
-Implements: Business Spec v0.4   ·   Status: Draft   ·   Owner: Ian
+Implements: Business Spec v0.5   ·   Status: Draft   ·   Owner: Ian
 
 Light pages, a deep indigo header, deep indigo buttons, gold as the main accent and purple for secondary controls. The look follows the ZenAlpha Regal Logic style guide, adjusted for dark buttons.
 
@@ -12,6 +12,7 @@ Light pages, a deep indigo header, deep indigo buttons, gold as the main accent 
 | 1.1 | 3 Dec 2026 | Fixes from spec-critique (`docs/reviews/ui-spec-and-plan-2026-12-03.md`): read-only notice is on the Pipeline only; band-calendar settings hidden from non-admins; calendar set-up is computer only; members' calendar option recorded (G-19); Escape list matches the screens; roles are not shown anywhere; composer shows a blocked message, not a chip; Follow-ups wording and known screen defects listed as UI-OPEN-04 to UI-OPEN-07 | BR-03, BR-04, BR-16, BR-17, BR-20, BR-43, G-19, G-21, G-22 |
 | 1.2 | 3 Dec 2026 | Follows Business Spec v0.3: Users page (S-21) and password reset pages (S-22) planned; tracking links per contact with opens in the activity log; read-only may share own calendar; no client name in calendar events | CAP-02, CAP-03, CAP-11, BR-03, BR-24, BR-26, BR-38, BR-57, BR-58, BR-59 |
 | 1.3 | 3 Dec 2026 | Fixes from the second spec-critique (`docs/reviews/ui-spec-v1.2-and-plan-c-2026-12-03.md`) and Business Spec v0.4: the export's status choice recorded as a breach of BR-36 (UI-OPEN-08); link and calendar rows say what is built today; link wording follows D-09; gig contact and venue cannot be changed (UI-OPEN-09); local flag missing (UI-OPEN-10); error states for S-21 and S-22, which are computer only; Send reason when email is off (UI-OPEN-11); S-17 for bounced and blocked; No fee status; paid-date message; contact archive (BR-62); agent role controls; members' calendar entries are guests with no email (BR-61). The v1.1 line "roles are not shown anywhere" means contact roles; login roles show in the band picker | CAP-02, CAP-03, CAP-04, CAP-07, CAP-20, BR-24, BR-26, BR-31, BR-34, BR-36, BR-38, BR-42, BR-43, BR-57, BR-58, BR-59, BR-60, BR-61, BR-62 |
+| 1.4 | 3 Dec 2026 | Fixes from the third spec-critique (`docs/reviews/ui-spec-v1.3-and-plan-d-2026-12-03.md`) and Business Spec v0.5: a suspended login gets the standard failed-login message at sign-in (BR-05); Users page drops the name edit and last sign-in, hides Send reset on suspended rows, lets an admin suspend an agent, and links an existing login from the other band; planned notes on links, BR-33 and BR-34; pipeline flag wording; opted-out addresses shown for archived contacts; read-only sharers get gigs | BR-05, BR-12, BR-20, BR-25, BR-28, BR-33, BR-34, BR-35, BR-45, BR-58, BR-61, BR-62 |
 
 ## 1. Principles and navigation
 
@@ -95,7 +96,7 @@ The style guide's colour table was empty. The palette was later moved to the bra
 - Played and Lost show the latest 8, newest first, with a Show all button.
 - Search shows past-dated leads too.
 - Search covers gig, venue and contact names.
-- Flags on cards: Postponed; Played? on a booked gig whose date has passed; Past date on an open lead; Missing details on an upcoming booked gig with no date, start time, contact or fee; Reply by or Reply overdue; Follow up due.
+- Flags on cards: Postponed; Played? on a booked, not postponed gig whose date has passed; Past date on an open lead; Missing details on an upcoming booked gig with no date, start time, contact, or fee or fee note; Reply by or Reply overdue; Follow up due.
 
 ### Gig drawer and New gig (S-04, S-05)
 
@@ -147,12 +148,12 @@ The style guide's colour table was empty. The palette was later moved to the bra
 - Email and password. A person in more than one band picks one after signing in. The band switcher in the header changes it later, and shows a short name ("Jane Blonde").
 - Under the button today: "Forgotten your password? Ask your band's admin to set a new one". Planned (S-22): a "Forgotten your password?" link to a page that asks for an email and always answers "If that email has a login, we have sent a link" (BR-57); the link opens a page to set a new password of at least 12 characters.
 - S-22 states (planned): a password under 12 characters shows "Use at least 12 characters" and keeps the page; an expired or used link shows "This link has expired or was already used. Ask for a new one" with a link back to the request page; after a successful reset the page says "Password changed. Sign in with your new password" and opens Login; other sessions are signed out (G-27). A suspended login asking for a reset sees the same answer as anyone else, and nothing is sent (BR-57).
-- A suspended person signing in, or making their next request, sees Login with "Your access to this band has been suspended. Ask your band's admin." A person still active in another band sees the band picker without the suspended band.
+- A suspended login signing in sees the same message as any failed login (BR-05). A person with an open session who is suspended in that band sees, on their next request, Login with "Your access to this band has been suspended. Ask your band's admin." A person still active in another band sees the band picker without the suspended band.
 
 ### Users (S-21, planned)
 
-- Admins only, from the header, on a computer: like the Calendar button, the Users button is hidden on phones. One row per login in the band: name, email, role (admin, member, read-only, agent), status (active or suspended), last sign-in.
-- Actions: Add user (name, email, role: admin, member or read-only; agent logins are made by the Operator), Edit (name, role), Suspend or Restore (with a confirm), Send password reset. An admin cannot suspend themselves or demote the band's last admin (G-29): on their own row Suspend is not shown, and the role choice of the last admin is disabled with "A band needs at least one admin". An agent's row shows no Edit role or Send reset.
+- Admins only, from the header, on a computer: like the Calendar button, the Users button is hidden on phones. One row per login in the band: name, email, role (admin, member, read-only, agent), status (active or suspended).
+- Actions: Add user (name, email, role: admin, member or read-only; agent logins are made by the Operator), Change role, Suspend or Restore (with a confirm), Send password reset (hidden on a suspended row). Names are not edited here; the person or the Operator changes them. Adding an email that already has a login in the other band adds that login to this band and says "Added <name>, who already signs in for <other band>." An admin cannot suspend themselves or demote the band's last admin (G-29): on their own row Suspend is not shown, and the role choice of the last admin is disabled with "A band needs at least one admin". An agent's row shows Suspend or Restore only.
 - Empty state: never empty (the admin is listed). Errors in words, for example "That email already has a login in this band."
 
 ### Contacts, follow-ups, templates and links (S-06 to S-12)
@@ -164,7 +165,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 - **Activity log:** choose Call, Voicemail, Text, Email, Note or To do, write what happened, and log it. Email and text can start from a template. A to-do has a due date and a checkbox.
 - **Follow-ups:** three lists. Replies owed. To follow up (to-dos and gigs to chase). Payments (unpaid payments with a due date, and played gigs that still owe money). Overdue rows have a red edge. To-dos say "Overdue by 3 days", or "Overdue since Oct 2024" after a month; replies owed and payments currently show "Overdue, <date>" instead (UI-OPEN-04). Each row has one button: Replied, Done or Mark paid; a played gig that still owes money has Open gig instead. Mark paid here records today as the date received (UI-OPEN-06); the Money panel asks for the date.
 - **Templates:** cards with Copy and Edit. Placeholders {first\_name}, {name}, {band} and {gig} fill in when used.
-- **Links:** the band's shareable pages, each with how often it was sent and clicked. In a contact or gig, the link builder makes a link unique to that contact (planned, D-09, step 15); every open then shows in the contact's activity log as "Opened <link name>". A gig with no contact cannot have a link, and the builder says "Add a contact to this gig first" (BR-25). Today it shows the tagged address as you type, pre-fills the campaign from the gig title (T-12), then creates and copies it.
+- **Links:** the band's shareable pages, each with how often it was sent and clicked. In a contact or gig, the link builder makes a link unique to that contact (planned, D-09, step 15); every open then shows in the contact's activity log as "Opened <link name>". Planned (step A3): a gig with no contact cannot have a link, and the builder says "Add a contact to this gig first" (BR-25); today such a link is made with no contact (T-26). Today it shows the tagged address as you type, pre-fills the campaign from the gig title (T-12), then creates and copies it.
 - **Plain-language rule for links:** planned (step 15), the screen says "This link is unique to <contact name>. When they open it, it shows in their activity log. The address itself does not show their name." Today it says the address does not name the person, so a visit shows which link worked, not who clicked; that wording is replaced in step 15.
 
 ## 4. Components and copy
@@ -238,7 +239,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-17 | S-06, S-13 | Red Do not email chip on Contacts; the composer shows "This address bounced or is blocked" and a confirm checkbox for unsubscribed |
 | BR-18 | S-08 | Due date only on To do |
 | BR-19 | S-07 | Gig notes appear on the contact log |
-| BR-20 | S-09 | Overdue red edge and wording (date-only rows: UI-OPEN-04) |
+| BR-20 | S-09 | Overdue red edge and wording (date-only rows: UI-OPEN-04); Confirmed gigs with a reply-by date under replies owed; to-dos listed until finished, testimonial to-dos on Played gigs included |
 | BR-21 | S-09, S-13 | Rows are reminders; only Send sends |
 | BR-22 | S-10, S-13 | Placeholders listed; unfilled ones block Send |
 | BR-23 | S-12 | Builder refuses non-web addresses |
@@ -246,14 +247,14 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-25 | S-08, S-12 | Note with the address in the log; builder refuses a gig with no contact (planned, step A3) |
 | BR-26 | S-08, S-11, S-12 | "Opened <link name>" entries in the contact's log; open counts on the link (planned). Today: record a click by hand |
 | BR-27 | S-13, S-08 | Sent email in the log, not editable |
-| BR-28 | S-13 | Send disabled with reason; confirm for unsubscribed |
+| BR-28 | S-13 | Send disabled with reason; confirm for unsubscribed. Planned (step A12): the same when the address is opted out through an archived contact |
 | BR-29 | S-13 | Send button disabled while sending |
 | BR-30 | S-13 | Daily cap message |
 | BR-31 | S-14 | Sender settings; "set who mail comes from" message |
 | BR-32 | S-17 | Consent tickbox, hidden trap field |
-| BR-33 | S-17 | Same thank-you for every address |
-| BR-34 | S-17 | Confirm and undo on the unsubscribe page |
-| BR-35 | S-16 | Consent note required |
+| BR-33 | S-17 | Same thank-you for every address. Planned (step A12): an address opted out through an archived contact is not subscribed; today it is (T-21) |
+| BR-34 | S-17 | Confirm and undo on the unsubscribe page. Planned (step A1): a bounced or blocked address sees "This address is not on the list" and nothing changes; today the link overwrites the status (T-16) |
+| BR-35 | S-16 | Consent note required. Planned (step A12): Subscribed refused with "This address opted out on another record. Ask the Operator." when opted out through another contact |
 | BR-36 | S-15 | Planned (step A11): only Subscribed in the download. Today the Who choice can export unsubscribed, bounced and blocked people (UI-OPEN-08) |
 | BR-37 | S-18, S-19 | Busy only, never event names |
 | BR-38 | S-18 | Admin chooses the band calendar. Planned (step A9): no event shows the client's name or the gig title. Today the description names the contact and the title is the gig title (T-18) |
@@ -263,7 +264,7 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-42 | S-20, S-03 | Status (No fee, Unpaid, Part paid, Paid, Overpaid) and payment chip on cards |
 | BR-43 | S-20, S-09 | Mark paid with date in the Money panel; Follow-ups records today (UI-OPEN-06); delete blocked on received |
 | BR-44 | S-09 | Payments list |
-| BR-45 | S-09 | Testimonial to-do |
+| BR-45 | S-09 | Testimonial to-do, added once a gig with a contact is marked Played |
 | BR-01 | All | Only the chosen band's data is ever shown |
 | BR-02 | S-02 | Switcher lists only the person's bands |
 | BR-06 | None | Set by command (no screen yet) |
@@ -279,8 +280,8 @@ The header has five pages: Pipeline, Contacts, Follow-ups, Templates, Links. On 
 | BR-55 | None | Deferred: operations only |
 | BR-56 | None | Deferred: operations only |
 | BR-57 | S-01, S-22 | Same answer for every email, suspended logins included; single-use link; expired, used and short-password states |
-| BR-58 | S-21, S-01 | Add, edit, suspend, restore, send reset; no Suspend on your own row; last admin's role locked; suspended message at sign-in |
+| BR-58 | S-21, S-01 | Add, change role, suspend, restore, send reset (not on suspended rows); no Suspend on your own row; last admin's role locked; agent rows suspend or restore only; suspended message on an open session's next request, standard failed-login message at sign-in |
 | BR-59 | S-21 | Agent shown as a role on the Users page, not offered when adding; agents use the API, and in the web app send, export and money controls are hidden |
 | BR-60 | S-01 | After 14 days without use, the next request shows Login |
-| BR-61 | S-18 | Admin option "Also put it on the calendars of members who share one. No invitation email is sent." |
+| BR-61 | S-18 | Admin option "Also put it on the calendars of members who share one. No invitation email is sent." Read-only members who share a calendar are included |
 | BR-62 | S-07 | Archive this contact with a second click; archived contacts leave the list and search; no restore on screen |

@@ -36,3 +36,8 @@ No new code defects were found. Every finding is spec or plan wording, or a desi
 
 ## Minors (author errors, fix without a decision)
 Business 3 to 8 · Tech 2 to 6 · UI 2 to 5 · Plan 1 to 4.
+
+## Resolution, 3 Dec 2026 (DL-022)
+- **Majors** fixed: M1 in BR-20; M2 in the "opted out" term, BR-15, BR-28, BR-33, BR-35, BR-36, BR-62, T-21 and A12; M3 in Tech Spec section 4 and T-28; M4 in UI Spec Login and the BR-58 row.
+- **Decisions** D1 to D10 accepted and applied (Business Spec v0.5, Tech Spec v1.4, UI Spec v1.4, plan revision e).
+- **Minors** fixed, including Business 3 (BR-41, T-29) and Tech 6 (reset rate limits, sender, sessions ended).
