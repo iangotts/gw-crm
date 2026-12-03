@@ -49,7 +49,7 @@ HTTP handlers live in `routes/`, the GW-GIG import pipeline in `import/`, and ow
 
 - Every helper runs its callback in one transaction (`BEGIN`/`COMMIT`, with `ROLLBACK` on error) and always releases the client.
 - `withAnonymous`, `withUser` and `withTenant` run `SET LOCAL ROLE crm_app` and set `app.user_id`, `app.tenant_ids` and `app.role` with `set_config(..., true)`. These last for the transaction only.
-- `withSystem` uses the owner login and bypasses RLS. It is meant only for sessions and admin tooling, never for tenant data.
+- `withSystem` uses the owner login and bypasses RLS. It is meant only for sessions, admin tooling and the encrypted Google token reads in `calendar.ts`, never for tenant data.
 - `pg` type 1082 (`date`) is kept as `YYYY-MM-DD` text, so no time-zone shift can occur.
 
 ### Authentication and passwords
