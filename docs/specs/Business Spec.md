@@ -187,8 +187,8 @@ Unknowns and assumptions. Every open gap has an owner and a default assumption.
 | G-26 | Which updates, beyond a member's, each agent needs (D-11, BR-59) | Same writes as a member, minus sending and money; extra rights are named for each agent before it gets a login | Ian | Open |
 | G-27 | How long a password reset link lasts, and whether a reset signs the person out elsewhere | One hour, single use; a reset ends the person's other sessions | Ian | Open |
 | G-28 | Email security scanners and link previews can open a link before the person does, so some recorded opens are not the contact | Every open is recorded and shown; nothing is filtered | Ian | Open |
-| G-29 | Guarding against locking a band out: can an admin suspend themselves, or remove the band's last admin? | Neither is allowed | Ian | Open |
-| G-30 | A calendar event's title is the gig title, which is often written with the client's name ("Smith wedding"), so BR-38 can still be broken by the title | Answered 3 Dec 2026: the title is the band, event type and venue, never the gig title (BR-38, DL-021) | Ian | Closed |
+| G-29 | Guarding against locking a band out: can an admin suspend themselves, or suspend or demote the band's last admin? | Neither is allowed | Ian | Open |
+| G-30 | A calendar event's title is the gig title, which is often written with the client's name ("Smith wedding"), so BR-38 can still be broken by the title | Answered 3 Dec 2026: the title is the band and event type ("Gig" when there is none), never the gig title or the venue; the venue goes only in the event's location (BR-38, DL-021, DL-022) | Ian | Closed |
 | G-31 | Erasing a contact's personal data when they ask | The Operator erases it in the database on Ian's written request; no screen | Ian | Open |
 | G-32 | Whether a contact's email must be unique among archived contacts too (BR-15) | Answered 3 Dec 2026: unique only among contacts not archived; an archived contact's opt-out counts for its address everywhere (BR-62, DL-022) | Ian | Closed |
 
