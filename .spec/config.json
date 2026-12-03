@@ -36,6 +36,8 @@
   ],
   "ignore": [],
   "decision_log": "docs/decisions.md",
+  "plan": "docs/plan.md",
+  "build_log": "docs/build-log.md",
   "constitution": ".spec/constitution.md",
   "verify": {
     "commands": [
@@ -46,7 +48,11 @@
       "npm --prefix web test"
     ],
     "manual_only": false,
-    "needs": "DATABASE_URL pointing at a scratch database owned by the login (never production). Screen-only rules (Tech Spec T-01) get a manual check list"
+    "needs": "DATABASE_URL pointing at a scratch database owned by the login (never production). Screen-only rules (Tech Spec T-01) get a manual check list",
+    "precommit": [
+      "npm run typecheck"
+    ],
+    "every": 5
   },
   "model_tiers": {
     "review": "L",
@@ -54,5 +60,10 @@
     "build": "M",
     "mechanical": "S"
   },
-  "retired": []
+  "retired": [],
+  "models": {
+    "S": "haiku",
+    "M": "sonnet",
+    "L": "opus"
+  }
 }

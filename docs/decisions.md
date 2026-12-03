@@ -214,3 +214,16 @@ DL-001 to DL-010 were written on 3 Dec 2026 from earlier records (Build Plan v2,
 - Alternatives considered: Not applicable.
 - Affects IDs: CAP-21, BR-02, BR-05, BR-15, BR-20, BR-28, BR-33, BR-35, BR-36, BR-38, BR-41, BR-45, BR-57, BR-58, BR-59, BR-61, BR-62, G-10, G-32, T-21, T-28, T-29
 - Reverse if: Not applicable.
+
+## DL-023 — Adopt spec v0.3 conventions: read by ID, Files column, build log, tracking
+- Date: 2026-12-03
+- Status: Accepted (Ian Gotts) on merging this pull request
+- Context: On PIapp, spec v0.1 used about 1 billion tokens in two weeks, 98% of them re-reading the specs, a plan grown to 186 KB and the build log on every turn of long sessions. spec v0.3 adds reading by ID, a lean plan, one step per session, model per tier and usage tracking. GW-CRM adopts them before its first build step.
+- Decision:
+  1. `.spec/` gains `spec_slice.py` (read a step or IDs, not whole specs), `track.py` and `usage_report.py` (usage per step; data in `.spec/usage/`, never committed) and `pre-commit.sh`.
+  2. The plan's steps table gains a Files column: the best guess at what each step changes. No step's goal, IDs, dependencies, verification, reversibility or tier changes.
+  3. Plan change notes move to `docs/plan-changes.md`; verification results for done steps go in `docs/build-log.md`, and the plan records only "Done <date>".
+  4. Config: `plan`, `build_log`, `models` (S haiku, M sonnet, L opus), `verify.precommit` (`npm run typecheck`, which needs no database) and `verify.every` (5: `spec-verify` runs on single steps only for Tier L and HUMAN GATE steps, otherwise on groups of five).
+- Alternatives considered: stay on v0.1 conventions until the plan is approved; rejected because moving the change log and adding Files is cheapest before any step is built.
+- Affects IDs: none (process only)
+- Reverse if: the Files column misleads more than it helps; drop the column. The other parts are harmless to keep.
