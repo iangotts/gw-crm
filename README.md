@@ -2,11 +2,22 @@
 
 A custom multi-tenant CRM for the bands. One tenant per band: Jane Blonde and the Goldfingers, and ROCKSOLID. It is standalone. The old Bubble app (GW-GIG) keeps songs, setlists and the website. Gigs and contacts live only here.
 
-The full plan, decisions and import rules are in the "GW-CRM: Gap Review and Build Plan" doc.
+This project follows the [spec](https://github.com/iangotts/spec) workflow. Start with [AGENTS.md](AGENTS.md) and [.spec/constitution.md](.spec/constitution.md).
+
+| Document | What it is |
+|---|---|
+| [Business Spec](docs/specs/Business%20Spec.md) | The authority: decisions (D-), capabilities (CAP-), business rules (BR-), gaps (G-) |
+| [Tech Spec](docs/specs/Tech%20Spec.md) | How each rule is built and tested, technical gaps (T-) |
+| [UI Spec](docs/specs/UI%20Spec.md) | Screens (S-) and what each rule looks like on them |
+| [Plan](docs/plan.md) | Steps still to build, each tied to IDs and a verification |
+| [Decisions](docs/decisions.md) | Decision log, append only |
+| [Reviews](docs/reviews/) | Critique, verify and drift reports |
+
+Check the specs agree with `python3 .spec/trace_check.py`.
 
 ## Status
 
-Phases 1 to 9 are built: the schema, backend, screens, UTM links, subscribe and unsubscribe, one-to-one email, the Google Calendar link, money and the GW-GIG import. Phase 10, deploying to Railway, has started. The current status is in [docs/designs/build-plan.md](docs/designs/build-plan.md).
+Phases 1 to 9 are built: the schema, backend, screens, UTM links, subscribe and unsubscribe, one-to-one email, the Google Calendar link, money and the GW-GIG import. Phase 10, deploying to Railway, has started. The current status and remaining steps are in [docs/plan.md](docs/plan.md).
 
 ## Backend
 
@@ -211,7 +222,7 @@ Checks: `npm test` (backend, needs `DATABASE_URL`) and `cd web && npm test` (scr
 
 - Tenant data is only reached through `withTenant` (`src/db.ts`), which runs `SET LOCAL ROLE crm_app` and sets `app.user_id`, `app.tenant_ids` and `app.role` for one transaction. The tenant comes from the session, never the request body.
 - With no tenant set, `visible_tenants()` is empty and queries return nothing (`db/migrations/0001_foundation.sql`). Composite `(tenant_id, id)` foreign keys stop cross-tenant links.
-- `withSystem` (owner connection, bypasses RLS) is for sessions, migrations, the seed and the import only (`src/cli`, `src/import/load.ts`).
+- `withSystem` (owner connection, bypasses RLS) is for sessions, migrations, the seed, the import and `create-user` (`src/sessions.ts`, `src/cli`, `src/import/load.ts`), and for reading a person's encrypted Google token in `src/calendar.ts`. Never for tenant data.
 - The role is re-read from `membership` on every request (`src/auth.ts:authenticate`). `read_only` cannot write; admin-only settings are checked in the routes and in RLS.
 - Money sums are done in the database in exact decimal (`gig_money` view). The browser only formats and pre-checks amounts (`web/src/money.ts:validAmount` mirrors the server rule).
 - Migrations are append-only and applied in filename order, by `scripts/db.sh migrate` or `src/cli/migrate.ts` (the container path, which needs no psql).

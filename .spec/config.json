@@ -1,0 +1,58 @@
+{
+  "project": "GW-CRM",
+  "stack": "web (Node 22, Fastify, Postgres 15+, React and Vite)",
+  "authority": "docs/specs/Business Spec.md",
+  "families": {
+    "BR": "BR-\\d+",
+    "CAP": "CAP-\\d+",
+    "D": "D-\\d+",
+    "G": "G-\\d+"
+  },
+  "dependents": [
+    {
+      "path": "docs/specs/Tech Spec.md",
+      "covers": [
+        "BR",
+        "CAP",
+        "D",
+        "G"
+      ],
+      "local_families": {
+        "T": "T-\\d+",
+        "ADR": "ADR-\\d+"
+      }
+    },
+    {
+      "path": "docs/specs/UI Spec.md",
+      "covers": [
+        "BR",
+        "CAP"
+      ],
+      "local_families": {
+        "S": "S-\\d+",
+        "UI-OPEN": "UI-OPEN-\\d+"
+      }
+    }
+  ],
+  "ignore": [],
+  "decision_log": "docs/decisions.md",
+  "constitution": ".spec/constitution.md",
+  "verify": {
+    "commands": [
+      "npm run typecheck",
+      "npm test",
+      "npm run db:test",
+      "npm --prefix web run typecheck",
+      "npm --prefix web test"
+    ],
+    "manual_only": false,
+    "needs": "DATABASE_URL pointing at a scratch database owned by the login (never production). Screen-only rules (Tech Spec T-01) get a manual check list"
+  },
+  "model_tiers": {
+    "review": "L",
+    "plan": "L",
+    "build": "M",
+    "mechanical": "S"
+  },
+  "retired": []
+}
